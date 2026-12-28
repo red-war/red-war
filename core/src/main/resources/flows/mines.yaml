@@ -1,0 +1,83 @@
+说明: 免费探索一次矿区，可以用完免费次数去找空矿区占领
+起点: 基地
+参数:
+  占领空矿区:
+    默认: 关
+    参数:
+      抢占:
+        默认: 关
+        说明: 免费次数用完还没有空矿区时，挨个攻击占着矿区的玩家，直到占到一个
+步骤:
+  # 占领的时间到了以后，打开矿区就会结算
+  - 如果: 预览
+    那么:
+      - 停止: 打开矿区可能会自动结算，预览时跳过
+  # 这时第一次点击只会结算，再点一次才会打开
+  - 说明: 打开矿区
+    打开: '[_id=resource]'
+    出现: '#searchFree_trBtn'
+    重试: 2
+  - 如果:
+      有: '#resInfoPanel #retreat_trBtn'
+    那么:
+      - 停止: 已经占领了矿区
+  - 重复: 10
+    步骤:
+      - 如果:
+          全部:
+            - $占领空矿区
+            - 有: '#resOtherInfoPanel #attack_trBtn:has([text=占领])'
+        那么:
+          - 说明: 占领矿区
+            领取: '#resOtherInfoPanel #attack_trBtn:has([text=占领]):direct:first'
+            直到:
+              有: '#resInfoPanel #retreat_trBtn'
+          - 停止
+      # 免费次数用完后，高级探索要花勋章。次数对不上就不会点
+      - 说明: 高级探索
+        领取: '#searchNormal_trBtn'
+        剩余次数: '#tfreeCount2'
+        次数格式: '^刷新次数\D*(\d+)/'
+        最多: 1
+      - 如果: 上一步失败
+        那么:
+          - 说明: 普通探索
+            领取: '#searchFree_trBtn'
+            剩余次数: '#tfreeCount'
+            次数格式: '^刷新次数\D*(\d+)/'
+            最多: 1
+      - 如果: 上一步失败
+        那么:
+          - 跳出
+      - 如果:
+          不是: $占领空矿区
+        那么:
+          - 停止
+      # 太快的话，游戏不会再次探索
+      - 停顿: 2.5
+  - 如果:
+      不是: $占领空矿区.抢占
+    那么:
+      - 停止
+  - 遍历:
+      第几个: 1..6
+    步骤:
+      - 说明: 抢占第 ${第几个} 个矿区
+        领取: '#resOtherInfoPanel #attack_trBtn:has([text=抢占]):direct:nth(${第几个})'
+        剩余次数: '#tCaptureCount'
+        次数格式: '占矿次数\D*(\d+)/'
+        最多: 1
+        失败: 停止
+      - 说明: 打完抢矿战斗
+        功能: 打完战斗
+        失败: 继续
+      - 如果:
+          没有: '#resOtherInfoPanel, #resInfoPanel'
+        那么:
+          - 说明: 打开矿区
+            打开: '[_id=resource]'
+            出现: '#resOtherInfoPanel, #resInfoPanel'
+      - 如果:
+          有: '#resInfoPanel #retreat_trBtn'
+        那么:
+          - 停止

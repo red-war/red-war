@@ -1,0 +1,19 @@
+# The library that the app runs the game with. `GamePlayer.kt` is the app's side of it.
+[package]
+name = "player-android"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "player"
+crate-type = ["cdylib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = { version = "0.15", default-features = false }
+game.workspace = true
+jni = "0.21"
+libc = "0.2"
+log.workspace = true
+ndk = "0.9"
+serde_json.workspace = true
+url = "2"

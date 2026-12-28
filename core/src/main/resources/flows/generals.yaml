@@ -1,0 +1,32 @@
+说明: 用完免费的将领抽奖和技能书
+起点: 基地
+参数:
+  免费抽奖: 开
+  免费技能书: 开
+步骤:
+  - 说明: 打开将领中心
+    打开: '#bAdmiral'
+    出现: '#optPanel0 #explore_trBtn'
+  - 如果: $免费抽奖
+    那么:
+      - 遍历:
+          级别: {低级: 0, 中级: 1}
+        步骤:
+          - 说明: ${级别}将领抽奖
+            领取: '#optPanel0 > #lite${级别} > #explore_trBtn'
+            剩余次数: '#optPanel0 > #lite${级别} > #leftCount_tf'
+            间隔: 2
+      # 高级的第一行字总是价格，免费次数在第二行
+      - 说明: 高级将领抽奖
+        领取: '#optPanel0 > #lite2 > #explore_trBtn'
+        剩余次数: '#optPanel0 > #lite2 > #leftCount_tf2'
+        间隔: 2
+  - 如果: $免费技能书
+    那么:
+      - 说明: 切到技能书
+        切换: '#opt_btn3'
+        出现: '#optPanel3 #collectFree_trBtn'
+      - 说明: 将领技能书
+        领取: '#optPanel3 > #panel0 > #collectFree_trBtn'
+        剩余次数: '#optPanel3 > #panel0 > #collectFreeInfo'
+        次数格式: '^(\d+)/\d+$'

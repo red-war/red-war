@@ -1,0 +1,98 @@
+说明: 用完军备碎片每天的获取次数，凑齐后合成。排在前面的军备优先
+起点: 基地
+时限: 60
+参数:
+  品质: [橙色, 紫色, 蓝色]
+  军备:
+    多选: [碎甲弹, 高爆弹, 电磁炮, 破甲弹, 陶瓷复合装甲, 轻型反应装甲, 重型反应装甲, 贫铀复合装甲, 灭火系统, 压制干扰, 拦截系统, 新型履带]
+  碎片够了就合成: 开
+步骤:
+  - 重复: 20
+    步骤:
+      - 如果:
+          没有: '#armament_compound'
+        那么:
+          - 关闭窗口
+          - 说明: 打开军备研究
+            打开: '#bPVEBattle'
+            出现: '#tab_3'
+          - 说明: 切到军备合成
+            切换: '#tab_3'
+            出现: '#armament_compound'
+      - 如果:
+          没有: '#selectQ_tf[text=${品质}品质]'
+        那么:
+          - 说明: 打开品质列表
+            打开: '#selectQ_btn'
+            出现: '#selectQualityPanel'
+          - 说明: 选${品质}品质
+            点击: '#selectQualityPanel > *:has(> [text=${品质}品质])'
+          - 说明: 等列表换成${品质}品质
+            等待: '#selectQ_tf[text=${品质}品质]'
+      - 遍历:
+          名称: $军备
+        步骤:
+          - 说明: 找到${名称}
+            移到画面: '#armament_compound .MC_CompoundListItem:has(> #tf_name[text=${名称}])'
+            超时: 2
+            失败: 跳过
+          - 说明: 选中${名称}
+            点击: '#armament_compound .MC_CompoundListItem:has(> #tf_name[text=${名称}])'
+            失败: 跳过
+          - 停顿: 0.5
+          - 如果: $碎片够了就合成
+            那么:
+              - 说明: 合成${名称}
+                领取: '#armament_compound #btn_compound:not(:gray)'
+          # 只有还缺的碎片才有这个按钮
+          - 说明: 给${名称}找碎片
+            打开: '#armament_compound #plunderBtn*:clickable:first'
+            出现: '#plunderPane > .ScrollSet_CLIP'
+            失败: 跳过
+          - 提示: 开始打${名称}的碎片
+          - 跳出
+      # 没有一种要打的
+      - 如果:
+          没有: '#txt_num'
+        那么:
+          - 停止
+      # 打完一场后，游戏会自己重新打开对手列表，在这里接着打
+      - 重复: 30
+        步骤:
+          - 说明: 获取碎片
+            领取: '#plunderPane #plunderBtn:clickable:first'
+            剩余次数: '#txt_num'
+            次数格式: '获取次数\D*(\d+)'
+            最多: 1
+            没有时: 没有获取次数了，或者没有能打的对手
+          - 如果:
+              任一:
+                - 上一步失败
+                - 预览
+            那么:
+              - 停止
+          - 说明: 打完碎片战斗
+            功能: 打完战斗
+            参数:
+              留意: '#letterBox'
+            存为: 结果
+          # 滚动条显示出来，列表就加载好了
+          - 说明: 等对手列表
+            等待: '#plunderPane > .ScrollSet_CLIP'
+            超时: 30
+            失败: 继续
+          - 停顿: 1
+          # 掉了碎片就回去看看能不能合成，再换下一种缺的
+          - 如果:
+              任一:
+                - $结果 = 找到
+                - 没有: '#txt_num'
+            那么:
+              - 跳出
+      - 如果:
+          有: '#txt_num'
+        那么:
+          - 说明: 回到军备合成
+            打开: '*:has(> #plunderPane) [picture=frame_button_close]'
+            出现: '#armament_compound'
+            失败: 继续

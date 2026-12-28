@@ -1,0 +1,16 @@
+说明: 用完军备研究两个工厂的免费制造
+起点: 基地
+步骤:
+  - 说明: 打开军备研究
+    打开: '#bPVEBattle'
+    出现: '#armament_gain #btn_manufacture1'
+  - 遍历:
+      工厂: {机械: 1, 自动化: 2}
+    步骤:
+      - 说明: 选择${工厂}工厂
+        切换: '#armament_gain > #btn_select${工厂}'
+        出现: '#armament_gain > #mc_scene${工厂}'
+        失败: 跳过
+      - 说明: ${工厂}制造
+        领取: '#armament_gain:has(> #mc_scene${工厂}) > #btn_manufacture1'
+        剩余次数: '#armament_gain:has(> #mc_scene${工厂}) > #txt_manufacture1'

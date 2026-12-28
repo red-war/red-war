@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="30dp"
+    android:viewportWidth="22"
+    android:viewportHeight="30">
+
+    <!-- VirtualMouse has to know where the tip is. -->
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M2,2V22.5L6.8,18L10.2,26.2L13.8,24.7L10.4,16.7H17z"
+        android:strokeWidth="1.5"
+        android:strokeColor="@android:color/black"
+        android:strokeLineJoin="round" />
+</vector>

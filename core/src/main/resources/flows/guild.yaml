@@ -1,0 +1,94 @@
+说明: 领取公会的活跃度、夺城战和公会战役奖励，可以顺便报名公会战
+起点: 基地
+参数:
+  公会战奖励和报名: 关
+  活跃度奖励: 开
+  夺城战奖励: 开
+  公会战役奖励: 开
+步骤:
+  # 只有能报名下一场公会战时，才有这个入口
+  - 如果:
+      全部:
+        - $公会战奖励和报名
+        - 有: '#joinGuildAttack'
+    那么:
+      - 说明: 打开公会战
+        打开: '#joinGuildAttack'
+        出现: '#guildListPanel'
+        失败: 跳过
+      - 如果:
+          有: '#guildListPanel #lookBattle_trBtn:has([text=领取奖励])'
+        那么:
+          - 说明: 打开公会战奖励
+            打开: '#guildListPanel #lookBattle_trBtn:has([text=领取奖励])'
+            出现: '#get_trBtn'
+            失败: 跳过
+          - 说明: 公会战奖励
+            领取: '#get_trBtn:not(:gray)'
+            直到:
+              任一:
+                - 游戏提示: 成功
+                - 没有: '#get_trBtn:not(:gray)'
+      - 说明: 公会战报名
+        领取: '#guildListPanel #join_trBtn:clickable'
+        直到:
+          任一:
+            - 游戏提示: 成功
+            - 没有: '#guildListPanel #join_trBtn'
+  - 关闭窗口
+  - 说明: 打开公会
+    打开: '#bGuild'
+    出现: '#guildPanel0, #guildPanel1'
+  - 如果:
+      有: '#lab1:gray'
+    那么:
+      - 停止: 还没有加入公会
+  - 如果: $活跃度奖励
+    那么:
+      - 说明: 切到公会活动
+        切换: '#lab1'
+        出现: '#guildPanel1'
+        失败: 跳过
+      - 说明: 切到活跃度
+        切换: '#guildPanel1 #lab_2'
+        出现: '#guildPanel1 #getTask1_trBtn'
+        失败: 跳过
+      - 说明: 打开活跃度奖励
+        打开: '#guildPanel1 #getTask1_trBtn'
+        出现: '#t_1'
+        失败: 跳过
+      - 遍历:
+          档次: 1..5
+        步骤:
+          - 说明: 第 ${档次} 档活跃度奖励
+            领取: '#t_${档次}[buttonMode]'
+  - 如果:
+      不是:
+        任一:
+          - $夺城战奖励
+          - $公会战役奖励
+    那么:
+      - 停止
+  - 关闭窗口
+  - 说明: 打开公会
+    打开: '#bGuild'
+    出现: '#lab6'
+  - 说明: 打开公会战役
+    打开: '#lab6'
+    出现: '#panel0, #panel1'
+  - 如果: $夺城战奖励
+    那么:
+      - 说明: 切到夺城战
+        切换: '#lab0'
+        出现: '#panel1'
+        失败: 跳过
+      - 说明: 夺城战奖励
+        领取: '#panel1 #get_Btn:has([text=领取奖励]):not(:gray)'
+  - 如果: $公会战役奖励
+    那么:
+      - 说明: 切到公会战役
+        切换: '#lab1'
+        出现: '#panel0'
+        失败: 跳过
+      - 说明: 公会战役奖励
+        领取: '#panel0 #Reward_trBtn:not(:gray)'

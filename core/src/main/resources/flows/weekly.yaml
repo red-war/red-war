@@ -1,0 +1,11 @@
+说明: 领取已经完成的周目标的奖励
+起点: 基地
+步骤:
+  - 说明: 打开周目标
+    打开: '[_id=weeklyRandomTask]'
+    出现: '#getBtn*, #getOffBtn*, #alreadyBtn*, #item0'
+  - 遍历:
+      目标: 0..5
+    步骤:
+      - 说明: 周目标奖励
+        领取: '#getBtn${目标}'

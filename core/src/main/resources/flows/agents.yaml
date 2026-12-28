@@ -1,0 +1,12 @@
+说明: 用完远程部队里免费派遣特工的次数
+起点: 基地
+步骤:
+  - 说明: 打开远程部队
+    打开: '#bArtillery'
+    出现: '#module_explore #btn_send'
+  - 遍历:
+      级别: {初级: 0, 中级: 1, 高级: 2}
+    步骤:
+      - 说明: 派遣${级别}特工
+        领取: '#module_explore > #mc_typeInfo_${级别} > #btn_send'
+        剩余次数: '#module_explore > #mc_typeInfo_${级别} > #tf_freeTime'

@@ -1,0 +1,214 @@
+说明: 打公会战役。每次都扫荡不超过设定等级的敌人里最高的那个，直到行动力或士气用完。每周五 10:00 到周六 22:00 开放
+起点: 基地
+时限: 120
+参数:
+  打法:
+    选项: [主线打不动就打无限, 主线通关后打无限, 只打主线, 只打无限]
+    说明: “打不动”是指主线据点里的敌人都超过了“最高打等级”
+  最高打等级:
+    默认: 55
+    最小: 1
+    最大: 999
+  领进度宝箱: 开
+步骤:
+  - 说明: 打开公会
+    打开: '#bGuild'
+    出现: '#guildPanel0, #guildPanel1'
+    重试: 2
+  - 如果:
+      有: '#lab1:gray'
+    那么:
+      - 停止: 还没有加入公会
+  - 说明: 打开公会争霸
+    打开: '#lab6'
+    出现: '#panel0, #panel1'
+    重试: 2
+  - 说明: 切到公会战役
+    切换: '#lab1'
+    出现: '#mGVEFight'
+  # 没有开放时，这个按钮是灰的
+  - 如果:
+      没有: '#mGVEFight > #Fight_trBtn:not(:gray)'
+    那么:
+      - 停止: 公会战役还没开放，每周五 10:00 到周六 22:00 可以打
+  - 说明: 进入战场
+    打开: '#mGVEFight > #Fight_trBtn'
+    出现: '#currentInfoPanel > #tBattleCD'
+    超时: 40
+  # 加载好以后，据点才能点
+  - 说明: 等战场地图
+    等待: '#value_1[buttonMode]'
+    超时: 30
+  - 说明: 看行动力
+    读取: '#tMobility'
+    存为: 行动力
+  - 说明: 看士气
+    读取: '#tMorale'
+    存为: 士气
+  - 说明: 看据点进度
+    读取: '#currentInfoPanel > #tGVEStep'
+    存为: 进度
+    格式: '\d+/\d+'
+  - 提示: 据点 ${进度}，行动力 ${行动力}，士气 ${士气}
+  # 点了提示里的“确定”，游戏才会真的去领，所以预览时不能打开它
+  - 如果:
+      不是: 预览
+    那么:
+      - 说明: 一键领取据点奖励
+        打开: '.GVEBottomPanelClip > MovieClip:not(.UI_BOTTOM_BG):left'
+        出现: '.popup_cc #tMessage'
+        失败: 继续
+      - 说明: 据点奖励
+        领取: '.popup_cc:has(#tMessage[text*=奖励已领取]) #bAction'
+        没有时: 没有可以领的据点奖励
+      - 关闭窗口
+  - 遍历:
+      据点: [主线, 无限]
+    步骤:
+      - 如果:
+          不是:
+            任一:
+              - 全部:
+                  - $据点 = 主线
+                  - $打法 = 只打无限
+              - 全部:
+                  - $据点 = 无限
+                  - $打法 = 只打主线
+        那么:
+          - 重复: 100
+            步骤:
+              # 打完一场后，游戏会重新加载地图
+              - 说明: 等战场地图
+                等待: '#value_1[buttonMode]'
+                超时: 30
+              - 如果: $领进度宝箱
+                那么:
+                  - 重复: 20
+                    步骤:
+                      # 积分不够时，点了没有反应
+                      - 说明: 点进度宝箱
+                        点击: '.GVEPersonalPanelClip > [events*=click]'
+                        失败: 继续
+                      - 停顿: 0.5
+                      - 如果:
+                          没有: '.GiftPanel_Clip > #Reward_btn'
+                        那么:
+                          - 跳出
+                      - 说明: 进度宝箱
+                        领取: '.GiftPanel_Clip > #Reward_btn'
+                      - 如果:
+                          任一:
+                            - 预览
+                            - 上一步失败
+                        那么:
+                          - 关闭窗口
+                          - 跳出
+              - 如果: $据点 = 主线
+                那么:
+                  - 说明: 看打到第几个据点
+                    读取: '#currentInfoPanel > #tGVEStep'
+                    存为: 当前
+                    格式: '(\d+)/'
+                  # 刚进战场时，它通常已经在画面里了
+                  - 如果:
+                      没有: '#value_${当前}:clickable'
+                    那么:
+                      - 说明: 前往第 ${当前} 个据点
+                        点击: '#currentInfoPanel > #bGoto'
+                  - 说明: 移到第 ${当前} 个据点
+                    移到画面: '#value_${当前}'
+                  # 滚动条显示出来，敌军列表就加载好了
+                  - 说明: 打开第 ${当前} 个据点
+                    打开: '#value_${当前}'
+                    出现: '#mUserListPanel > .ScrollSet_CLIP'
+                    重试: 2
+                    失败: 继续
+                  - 如果: 上一步失败
+                    那么:
+                      # 全部通关以后，进度停在最后一个，但是打不开
+                      - 如果:
+                          有: '#currentInfoPanel > #tGVEStep[text$=":${当前}/${当前}"]'
+                        那么:
+                          - 关闭窗口
+                          - 提示: 主线据点已经全部通关
+                          - 跳出
+                      - 停止
+                否则:
+                  - 如果:
+                      没有: '.GVEActivityCityPanelClip > [text^=据点关闭]'
+                    那么:
+                      - 停止: 无限据点还没有开启
+                  - 说明: 移到无限据点
+                    移到画面: '.GVEActivityCityPanelClip > [events*=click]'
+                  # 每进一次战场，游戏都会再叠一个上去，只有最上面的点得到
+                  - 说明: 打开无限据点
+                    打开: '.GVEActivityCityPanelClip > [events*=click]:clickable:first'
+                    出现: '#mUserListPanel > .ScrollSet_CLIP'
+                    重试: 2
+              - 说明: 看敌军有几页
+                读取: '#tIndex'
+                存为: 页数
+                格式: '/(\d+)'
+              # 等级从低到高排，所以从最后一页往前找
+              - 说明: 翻到最后一页
+                切换: '#rightMax_trBtn'
+                出现: '*:has(> #tIndex[text^=${页数}/]) > #mUserListPanel > .ScrollSet_CLIP'
+              - 当:
+                  全部:
+                    - 没有: '#mUserListPanel .MemberListLite_CLIP > #tLevel[text<=${最高打等级}]'
+                    - 没有: '#tIndex[text^=1/]'
+                步骤:
+                  - 说明: 一秒内翻两次，游戏只认一次
+                    停顿: 1
+                  - 说明: 看是第几页
+                    读取: '#tIndex'
+                    存为: 页
+                    格式: '(\d+)/'
+                  - 说明: 往前翻一页
+                    切换: '#left_trBtn'
+                    出现: '*:has(> #tIndex[text^=${页-1}/]) > #mUserListPanel > .ScrollSet_CLIP'
+              - 如果:
+                  没有: '#mUserListPanel .MemberListLite_CLIP > #tLevel[text<=${最高打等级}]'
+                那么:
+                  - 如果:
+                      全部:
+                        - $据点 = 主线
+                        - $打法 = 主线打不动就打无限
+                    那么:
+                      - 提示: 主线据点里没有不超过 ${最高打等级} 级的敌人，改打无限
+                      - 关闭窗口
+                      - 跳出
+                  - 停止: ${据点}据点里没有不超过 ${最高打等级} 级的敌人
+              - 说明: 看能打的最高等级
+                读取: '#mUserListPanel .MemberListLite_CLIP > #tLevel[text<=${最高打等级}]:max(text)'
+                存为: 等级
+              - 如果: 预览
+                那么:
+                  - 停止: 会在${据点}据点扫荡 ${等级} 级的敌人
+              # 先把窗口都打开，冷却一结束就能打
+              - 说明: 等战斗冷却
+                等待: '#currentInfoPanel > #tBattleCD[text*=当前可以战斗]'
+                超时: 60
+              - 说明: 扫荡 ${等级} 级敌人
+                领取: '#mUserListPanel .MemberListLite_CLIP:has(> #tLevel[text=${等级}]) > #attack1_trBtn:last'
+              - 说明: 打完 ${等级} 级敌人
+                功能: 打完战斗
+                失败: 继续
+              - 如果:
+                  游戏提示: 行动力不足
+                那么:
+                  - 停止: 行动力用完了
+              - 如果:
+                  游戏提示: 士气不足
+                那么:
+                  - 停止: 士气用完了，这一期不能再打了
+              # 被会友抢先打掉了，或者冷却还差一点，就再挑一个。其它原因再试也没用
+              - 如果:
+                  全部:
+                    - 上一步失败
+                    - 不是:
+                        任一:
+                          - 游戏提示: NPC已经死亡
+                          - 游戏提示: 战斗CD
+                那么:
+                  - 停止

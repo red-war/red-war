@@ -1,0 +1,16 @@
+.gradle/
+.idea/
+.kotlin/
+.zcode/
+build/
+native/target/
+local.properties
+
+# Made by native/build.sh
+/app/src/main/jniLibs/
+/app/src/main/assets/ruffle/
+/desktop/src/main/window/
+
+# What has been delivered
+/Release/
+/流程测试/

@@ -1,0 +1,138 @@
+说明: 训练战略技能，可以顺便占领空演习场、改装和干扰坦克
+起点: 基地
+参数:
+  战略技能训练:
+    默认: 开
+    参数:
+      技能:
+        选项: {等级最低: '*', 稳固防御: 0, 致命攻击: 1, 战略奇策: 2}
+        说明: 选“等级最低”时，每次都练当时等级最低的那个
+  占领空演习场:
+    默认: 关
+    消耗: 演习令
+  坦克改装:
+    默认: 关
+    消耗: 改装文献
+    参数:
+      坦克:
+        选项: {天启: 1, 猛犸: 2, T系列: 3, 帝王: 4}
+      项目:
+        选项: {火炮: 1, 装甲: 2, 履带: 3}
+  坦克干扰:
+    默认: 关
+    消耗: 弱点研究
+    参数:
+      坦克:
+        选项: {天启: 1, 猛犸: 2, T系列: 3, 帝王: 4}
+      项目:
+        选项: {火炮: 1, 装甲: 2, 履带: 3}
+步骤:
+  - 说明: 打开战争学院
+    打开: '#bWar'
+    出现: '#panelContent'
+  - 如果: $战略技能训练
+    那么:
+      - 说明: 切到战略技能
+        切换: '#tab0'
+        出现: '#strategyStudyPanel'
+        失败: 跳过
+      # 指定了技能时，符合的只有那一个。还没解锁或者已经练满的，不会选到
+      - 说明: 战略技能训练（${战略技能训练.技能}）
+        领取: '#strategyStudyPanel > #skill_${战略技能训练.技能}:has(> #btnTrain[buttonMode]):min(tf_lv.text) > #btnTrain'
+        剩余次数: '#strategyStudyPanel > #tf_trainTimes'
+        次数格式: '次数\D*(\d+)'
+  - 如果: $占领空演习场
+    那么:
+      - 说明: 切到演习场
+        切换: '#tab1'
+        出现: '#maneuverPanel'
+        失败: 跳过
+      - 如果:
+          有: '#panelContent > #showYanxi'
+        那么:
+          - 提示: 已经占领了演习场
+        否则:
+          - 说明: 只看空的演习场
+            点击: '#maneuverPanel #item5'
+          - 停顿: 1.5
+          # 最好的在最后一页
+          - 如果:
+              有: '#maneuverPanel #btnEnd:clickable'
+            那么:
+              - 说明: 翻到最后一页
+                点击: '#maneuverPanel #btnEnd'
+              - 停顿: 1.5
+          # 演习令用完时，数量是 0/ 开头的
+          - 说明: 占领演习场
+            领取: '#maneuverPanel:has(#tokenNum_txt:not([text^="0/"])) #provingGroundMC_*:has(#getPGBtn1):last #getPGBtn1'
+            直到:
+              有: '#panelContent > #showYanxi'
+            没有时: 没有空演习场，或者没有演习令了
+  - 如果: $坦克改装
+    那么:
+      - 说明: 切到坦克研究
+        切换: '#tab3'
+        出现: '#tankResearchPanel'
+        失败: 跳过
+      - 说明: 切到改装
+        切换: '#tankResearchPanel #tank_btn1'
+        出现: '#tankResearchPanel > #refitPanel'
+        失败: 跳过
+      - 说明: 选择${坦克改装.坦克}
+        切换: '#tankResearchPanel #tankName${坦克改装.坦克}'
+        出现: '#tankResearchPanel > #tank${坦克改装.坦克}'
+        失败: 跳过
+      - 说明: 选择${坦克改装.项目}
+        切换: '#tankResearchPanel #rightTank_btn${坦克改装.项目}'
+        出现: '#tankResearchPanel #choiceFrame${坦克改装.项目}'
+        失败: 跳过
+      - 说明: 坦克改装完成
+        领取: '#tankResearchPanel #determine_btn'
+      - 如果:
+          有: '#tankResearchPanel #lock_mc'
+        那么:
+          - 提示: ${坦克改装.坦克}还没有解锁
+        否则:
+          - 如果:
+              有: '#tankResearchPanel #accelerate_btn'
+            那么:
+              - 提示: 坦克改装正在进行
+            否则:
+              - 说明: 改装${坦克改装.坦克}的${坦克改装.项目}
+                领取: '#tankResearchPanel #refit_btn:not(:gray)'
+                直到:
+                  有: '#tankResearchPanel #accelerate_btn'
+  - 如果: $坦克干扰
+    那么:
+      - 说明: 切到坦克研究
+        切换: '#tab3'
+        出现: '#tankResearchPanel'
+        失败: 跳过
+      - 说明: 切到干扰
+        切换: '#tankResearchPanel #tank_btn2'
+        出现: '#tankResearchPanel > #interferePanel'
+        失败: 跳过
+      - 说明: 选择${坦克干扰.坦克}
+        切换: '#tankResearchPanel #tankName${坦克干扰.坦克}'
+        出现: '#tankResearchPanel > #tank${坦克干扰.坦克}'
+        失败: 跳过
+      - 说明: 选择${坦克干扰.项目}
+        切换: '#tankResearchPanel #rightTank_btn${坦克干扰.项目}'
+        出现: '#tankResearchPanel #choiceFrame${坦克干扰.项目}'
+        失败: 跳过
+      - 说明: 坦克干扰完成
+        领取: '#tankResearchPanel #determine_btn'
+      - 如果:
+          有: '#tankResearchPanel #lock_mc'
+        那么:
+          - 提示: ${坦克干扰.坦克}还没有解锁
+        否则:
+          - 如果:
+              有: '#tankResearchPanel #accelerate_btn'
+            那么:
+              - 提示: 坦克干扰正在进行
+            否则:
+              - 说明: 干扰${坦克干扰.坦克}的${坦克干扰.项目}
+                领取: '#tankResearchPanel #interfere_Btn:not(:gray)'
+                直到:
+                  有: '#tankResearchPanel #accelerate_btn'

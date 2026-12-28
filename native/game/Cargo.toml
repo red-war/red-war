@@ -1,0 +1,33 @@
+[package]
+name = "game"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ruffle_core = { workspace = true, features = ["audio", "mp3", "symphonia", "aac", "nellymoser", "lzma", "default_font", "default_compatibility_rules", "file_store"] }
+ruffle_common = { path = "../../ruffle/core/common" }
+ruffle_frontend_utils = { path = "../../ruffle/frontend-utils", default-features = false, features = ["fs"] }
+ruffle_render = { path = "../../ruffle/render" }
+ruffle_render_wgpu = { path = "../../ruffle/render/wgpu" }
+ruffle_video_software = { path = "../../ruffle/video/software" }
+async-channel = "2"
+async-task = "4"
+libmimalloc-sys = { version = "0.1", features = ["extended"] }
+log.workspace = true
+memmap2 = "0.9"
+serde_json.workspace = true
+tracing = { version = "0.1", features = ["log", "log-always"] }
+url = "2"
+wgpu = { version = "30.0.2", features = ["counters"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+libc = "0.2"
+ndk = { version = "0.9", features = ["audio"] }
+ndk-sys = "0.6"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi",
+    "Win32_Media", "Win32_Media_Audio", "Win32_Security", "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage", "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_WindowsAndMessaging",
+] }

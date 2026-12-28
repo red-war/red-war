@@ -1,0 +1,32 @@
+说明: 领取 VIP 福利礼包里的每日礼包，和每周免费的行动力恢复卡。要有 VIP 和 VIP 月卡
+起点: 基地
+参数:
+  每日礼包: 开
+  每周恢复卡: 开
+步骤:
+  - 说明: 打开VIP福利礼包
+    打开: '[_id=giftVIP]'
+    出现: '#tab_day'
+  - 如果: $每日礼包
+    那么:
+      - 说明: 切到每日礼包
+        切换: '#tab_day'
+        出现: '#module_day #btn_get'
+        失败: 跳过
+      - 说明: VIP每日礼包
+        领取: '#module_day #btn_get:not(:gray)'
+        直到:
+          任一:
+            - 有: '#module_day #btn_get:gray'
+            - 游戏提示: 已成功领取
+  - 如果: $每周恢复卡
+    那么:
+      - 说明: 切到每周礼包
+        切换: '#tab_week'
+        出现: '#module_week #btn_item_0'
+        失败: 跳过
+      # 其它几个要用 Q 点买，所以只认“免费领取”这几个字
+      - 说明: VIP每周恢复卡
+        领取: '#module_week #btn_item_0:has(> #tf_label[text=免费领取]):not(:gray)'
+        直到:
+          有: '#module_week #btn_item_0:gray'

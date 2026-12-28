@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/close_window"
+        android:icon="@drawable/drawer_close"
+        android:title="@string/close_window" />
+    <item
+        android:id="@+id/enter_game"
+        android:icon="@drawable/drawer_login"
+        android:title="@string/enter_game" />
+    <item
+        android:id="@+id/reload"
+        android:icon="@drawable/drawer_refresh"
+        android:title="@string/reload" />
+    <group android:id="@+id/game">
+        <item
+            android:id="@+id/automation"
+            android:icon="@drawable/drawer_automation"
+            android:title="@string/automation" />
+        <item
+            android:id="@+id/virtual_mouse"
+            android:icon="@drawable/drawer_mouse"
+            android:checkable="true"
+            android:title="@string/virtual_mouse" />
+        <item
+            android:id="@+id/icon_size"
+            android:icon="@drawable/drawer_size"
+            android:title="@string/icon_size">
+
+            <!-- MainActivity adds the sizes. -->
+            <menu />
+        </item>
+        <item
+            android:id="@+id/choose_server"
+            android:icon="@drawable/drawer_server"
+            android:title="@string/choose_server" />
+    </group>
+    <item
+        android:id="@+id/accounts"
+        android:icon="@drawable/drawer_account"
+        android:title="@string/accounts" />
+    <item
+        android:id="@+id/activity_preview"
+        android:icon="@drawable/drawer_calendar"
+        android:title="@string/activity_preview" />
+    <group android:id="@id/game">
+        <item
+            android:id="@+id/clicker"
+            android:icon="@drawable/drawer_clicker"
+            android:title="@string/clicker" />
+        <item
+            android:id="@+id/hide_friends"
+            android:icon="@drawable/drawer_friends"
+            android:checkable="true"
+            android:title="@string/hide_friends" />
+        <item
+            android:id="@+id/stay_online"
+            android:icon="@drawable/drawer_online"
+            android:checkable="true"
+            android:title="@string/stay_online" />
+        <item
+            android:id="@+id/smooth"
+            android:icon="@drawable/drawer_smooth"
+            android:checkable="true"
+            android:title="@string/smooth" />
+        <item
+            android:id="@+id/show_performance"
+            android:icon="@drawable/drawer_stats"
+            android:checkable="true"
+            android:title="@string/show_performance" />
+        <item
+            android:id="@+id/debug_mode"
+            android:icon="@drawable/drawer_inspect"
+            android:checkable="true"
+            android:title="@string/debug_mode" />
+        <item
+            android:id="@+id/record_details"
+            android:icon="@drawable/drawer_record"
+            android:checkable="true"
+            android:title="@string/record_details" />
+        <item
+            android:id="@+id/compatible"
+            android:icon="@drawable/drawer_compatible"
+            android:checkable="true"
+            android:title="@string/compatible" />
+    </group>
+    <item
+        android:id="@+id/fit_to_screen"
+        android:icon="@drawable/drawer_fit"
+        android:checkable="true"
+        android:title="@string/fit_to_screen" />
+    <item
+        android:id="@+id/show_toolbar"
+        android:icon="@drawable/drawer_toolbar"
+        android:checkable="true"
+        android:title="@string/show_toolbar" />
+    <group android:id="@+id/page">
+        <item
+            android:id="@+id/flash"
+            android:icon="@drawable/drawer_flash"
+            android:checkable="true"
+            android:title="@string/flash" />
+        <item
+            android:id="@+id/desktop_site"
+            android:icon="@drawable/drawer_desktop"
+            android:checkable="true"
+            android:title="@string/desktop_site" />
+    </group>
+    <item
+        android:id="@+id/export_report"
+        android:icon="@drawable/drawer_report"
+        android:title="@string/export_report" />
+    <item
+        android:id="@+id/exit"
+        android:icon="@drawable/drawer_power"
+        android:title="@string/exit" />
+</menu>

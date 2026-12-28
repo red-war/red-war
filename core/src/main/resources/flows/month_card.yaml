@@ -1,0 +1,8 @@
+说明: 领取月卡每天的奖励
+起点: 基地
+步骤:
+  - 说明: 打开月卡
+    打开: '[_id=playMonthlyCardGiftPack]'
+    出现: '#newMonthMC #b_get'
+  - 说明: 月卡奖励
+    领取: '#newMonthMC #b_get:not(:gray)'

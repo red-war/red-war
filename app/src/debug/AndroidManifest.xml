@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- The permission keeps other apps out, but the shell of adb has it. -->
+        <provider
+            android:name=".AskProvider"
+            android:authorities="com.redwar.flashbrowser.ask"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

@@ -1,0 +1,39 @@
+说明: 用完免费的英雄抽奖，可以顺便训练英雄
+起点: 基地
+参数:
+  免费抽奖: 开
+  英雄训练:
+    默认: 关
+    消耗: 金属、石油
+步骤:
+  - 说明: 打开英雄中心
+    打开: '#bHero'
+    出现: '#optPanel0 #wine_trBtn'
+  - 如果: $免费抽奖
+    那么:
+      - 遍历:
+          级别: {初级: 0, 中级: 1, 高级: 2}
+        步骤:
+          - 说明: ${级别}英雄抽奖
+            领取: '#optPanel0 > #lite${级别} > #wine_trBtn'
+            剩余次数: '#optPanel0 > #lite${级别} > #txt_hint'
+  - 如果: $英雄训练
+    那么:
+      - 说明: 切到英雄训练
+        切换: '#opt_btn3'
+        出现: '#optPanel3 > #panel0'
+      # 最多有四个训练位，多数要 VIP 才有
+      - 遍历:
+          位置: 0..3
+        步骤:
+          - 如果:
+              有: '#optPanel3 > #panel0 > #lite${位置} > #chooseHero_trBtn:clickable'
+            那么:
+              # 打开后已经选中了第一个英雄
+              - 说明: 选择训练的英雄
+                打开: '#optPanel3 > #panel0 > #lite${位置} > #chooseHero_trBtn'
+                出现: '#train_trBtn'
+                失败: 跳过
+              - 说明: 英雄训练
+                领取: '#train_trBtn'
+                失败: 停止

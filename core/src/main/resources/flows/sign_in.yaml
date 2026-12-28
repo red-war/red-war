@@ -1,0 +1,33 @@
+说明: 签到，领取累计签到和连续登录的奖励
+起点: 基地
+参数:
+  连续登录奖励: 开
+步骤:
+  - 说明: 打开每日签到
+    打开: '[_id=dailySign]'
+    出现: '#commonPanel #b_sign'
+  - 说明: 签到
+    领取: '#commonPanel #b_sign:not(:gray)'
+  - 遍历:
+      天数: {7: 0, 14: 1, 21: 2, 28: 3}
+    步骤:
+      - 说明: 累计签到 ${天数} 天的奖励
+        领取: '#commonPanel #boxMC${天数}:not(:gray):not(:has(#getMC))'
+  - 如果:
+      不是: $连续登录奖励
+    那么:
+      - 停止
+  - 关闭窗口
+  - 说明: 打开活动及公告
+    打开: '[_id=activity]'
+    出现: '[picture=*/activeList*/panelBG.png]'
+  - 说明: 切到活动
+    切换: '[picture=*/activeList*/bag.png] + Sprite'
+    出现: '[_id=login]'
+  - 说明: 选连续登录
+    切换: '[_id=login]'
+    出现: '[picture=*/login*/p_skin.png]'
+  - 说明: 连续登录奖励
+    领取: '[hasGet=false]:has(> [picture=*/login*/b_getblue.png])'
+    直到:
+      有: '[hasGet=true]:has(> [picture=*/login*/b_getblue.png])'

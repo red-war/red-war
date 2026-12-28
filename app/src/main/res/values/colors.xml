@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#C62828</color>
+    <color name="toolbar">#F1F3F4</color>
+
+    <color name="drawer_surface">#131C29</color>
+    <color name="drawer_raised">#202E40</color>
+    <color name="drawer_line">#2D3E51</color>
+    <color name="drawer_field">#0C1420</color>
+    <color name="drawer_text">#F0F5FC</color>
+    <color name="drawer_muted">#A6B8CF</color>
+    <color name="drawer_gold">#FFCB73</color>
+    <color name="drawer_teal">#60E4C0</color>
+    <color name="drawer_blue">#80BCFF</color>
+    <color name="drawer_violet">#BEADFF</color>
+    <color name="drawer_danger">#FF9494</color>
+
+    <!-- For the panels in front of the game. -->
+    <color name="panel">#E0181C20</color>
+    <color name="panel_title">#FFD54F</color>
+    <color name="panel_note">#B0BEC5</color>
+    <color name="panel_row">#30FFFFFF</color>
+</resources>

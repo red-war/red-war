@@ -1,0 +1,28 @@
+说明: 用完免费的参谋抽奖和技能书
+起点: 基地
+参数:
+  免费抽奖: 开
+  免费技能书: 开
+步骤:
+  - 说明: 打开参谋中心
+    打开: '#bAdviser'
+    出现: '#module_explore #btn_buy_mid'
+  - 如果: $免费抽奖
+    那么:
+      - 停顿: 1
+      - 遍历:
+          级别: {中级: mid, 高级: adv}
+        步骤:
+          - 说明: ${级别}参谋抽奖
+            领取: '#module_explore > #btn_buy_${级别}'
+            剩余次数: '#module_explore > #tf_freeTimes_${级别}'
+            间隔: 2
+  - 如果: $免费技能书
+    那么:
+      - 说明: 切到技能书
+        切换: '#tab_5'
+        出现: '#gatherListPane #btn_freeOfCharge'
+      - 说明: 参谋技能书
+        领取: '#gatherListPane > #btn_freeOfCharge:not(:gray)'
+        剩余次数: '#gatherListPane > #tf_freeOfCharge'
+        次数格式: '^(\d+)/\d+$'

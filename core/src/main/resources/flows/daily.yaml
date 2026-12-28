@@ -1,0 +1,39 @@
+说明: 领取每日任务的活跃度宝箱和激战积分
+起点: 基地
+步骤:
+  - 说明: 打开每日任务
+    打开: '[_id=task]'
+    出现: '#proMark0'
+  - 遍历:
+      宝箱: 0..4
+    步骤:
+      - 如果:
+          有: '#proMark${宝箱}[buttonMode]'
+        那么:
+          - 说明: 宝箱需要的活跃度
+            读取: '#proMark${宝箱} #num'
+            存为: 活跃度
+            格式: '\d+'
+          - 如果: 预览
+            那么:
+              - 提示: 活跃度 ${活跃度} 的宝箱可以领取
+            否则:
+              - 说明: 打开活跃度 ${活跃度} 的宝箱
+                打开: '#proMark${宝箱}[buttonMode]'
+                出现: '#getReward_btn'
+              - 说明: 活跃度 ${活跃度} 的宝箱
+                领取: '#getReward_btn:has([text=领取奖励])'
+              - 说明: 等宝箱变成已领取
+                等消失: '#proMark${宝箱}[buttonMode]'
+                超时: 5
+                失败: 继续
+  - 说明: 切到激战
+    切换: '#tab_3'
+    出现: '#fierceFightingPanel'
+  - 如果:
+      有: '#fierceFightingPanel #receive_btn:has(> [text=点击领取]):not(:gray)'
+    那么:
+      - 说明: 激战积分
+        领取: '#oneReceive_btn:not(:gray)'
+        直到:
+          没有: '#fierceFightingPanel #receive_btn:has(> [text=点击领取]):not(:gray)'

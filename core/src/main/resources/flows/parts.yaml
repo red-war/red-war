@@ -1,0 +1,18 @@
+说明: 用完配件中心三个地点的免费探索
+起点: 基地
+步骤:
+  - 说明: 打开配件中心
+    打开: '#bWeapon'
+    出现: '#explorePanel #search0'
+  - 遍历:
+      地点: [野外, 工厂, 实验室]
+    步骤:
+      - 说明: 选择${地点}
+        切换: '#explorePanel > *:has(> #label_tf[text=${地点}])'
+        出现: '#explorePanel > #tip_tf[text^=在${地点}场景]'
+        失败: 跳过
+      # 免费次数用完后，同一个按钮会花勋章，所以还要看按钮上的字
+      - 说明: ${地点}探索
+        领取: '#explorePanel:has(> #tip_tf[text^=在${地点}场景]) > #search0 > #search_btn:has([text=免费探索])'
+        剩余次数: '#explorePanel:has(> #tip_tf[text^=在${地点}场景]) > #search0 > #leftCount_tf'
+        次数格式: '^剩余探索次数(\d+)/'

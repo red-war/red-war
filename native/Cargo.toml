@@ -1,0 +1,29 @@
+# Runs the game with Ruffle, whose source is in the folder ruffle. `game` is what's the same everywhere, `android` is the library of the
+# app, and `windows` is the program with the window for a single game. build.sh builds them.
+[workspace]
+members = ["game", "android", "windows"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[workspace.dependencies]
+game = { path = "game" }
+log = "0.4"
+ruffle_core = { path = "../ruffle/core", default-features = false }
+serde_json = "1"
+
+# They would keep hundreds of megabytes on some phones otherwise.
+[patch.crates-io]
+wgpu-core = { path = "../ruffle/wgpu/wgpu-core" }
+wgpu-hal = { path = "../ruffle/wgpu/wgpu-hal" }
+
+[profile.release]
+opt-level = 3
+debug = "line-tables-only"
+
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1

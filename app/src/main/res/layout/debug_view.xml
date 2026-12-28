@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="HardcodedText"
+    tools:parentTag="android.widget.FrameLayout">
+
+    <LinearLayout
+        android:id="@+id/pointing_panel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|right"
+        android:layout_margin="6dp"
+        android:background="@drawable/panel_background"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/pointing_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxWidth="230dp"
+            android:paddingHorizontal="10dp"
+            android:paddingTop="6dp"
+            android:textColor="@android:color/white"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/pick_button"
+            style="@style/PanelButton"
+            android:layout_width="match_parent"
+            android:text="锁定这个元素" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/picked_panel"
+        android:layout_width="310dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="top|right"
+        android:background="@color/panel"
+        android:clickable="true"
+        android:focusable="true"
+        android:orientation="vertical"
+        android:theme="@android:style/ThemeOverlay.Material.Dark"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/picked_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="3"
+            android:paddingHorizontal="10dp"
+            android:paddingTop="4dp"
+            android:textColor="@android:color/white"
+            android:textSize="11sp" />
+
+        <EditText
+            android:id="@+id/selector"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="6dp"
+            android:hint="选择器"
+            android:imeOptions="actionDone|flagNoExtractUi|flagNoFullscreen"
+            android:importantForAutofill="no"
+            android:inputType="textNoSuggestions"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/found"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minLines="1"
+            android:paddingHorizontal="10dp"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/copy_button"
+                style="@style/PanelButton"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="复制" />
+
+            <TextView
+                android:id="@+id/click_button"
+                style="@style/PanelButton"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="点击" />
+
+            <TextView
+                android:id="@+id/all_data_button"
+                style="@style/PanelButton"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="数据" />
+
+            <TextView
+                android:id="@+id/other_place_button"
+                style="@style/PanelButton"
+                android:layout_width="0dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/other_side_button"
+                style="@style/PanelButton"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="换边" />
+
+            <TextView
+                android:id="@+id/back_button"
+                style="@style/PanelButton"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="返回" />
+        </LinearLayout>
+
+        <ListView
+            android:id="@+id/conditions"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:divider="@null"
+            android:fastScrollEnabled="true"
+            android:paddingBottom="64dp" />
+    </LinearLayout>
+</merge>

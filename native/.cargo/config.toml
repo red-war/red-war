@@ -1,0 +1,3 @@
+# Not all computers have Microsoft's runtime library, so the window of the game has its own.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
