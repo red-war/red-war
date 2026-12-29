@@ -31,7 +31,6 @@
     <string name="smooth">高帧率画面</string>
     <string name="show_performance">性能监控</string>
     <string name="automation">自动化</string>
-    <string name="clicker">连点器</string>
     <string name="activity_preview">活动预告</string>
     <string name="debug_mode">调试模式</string>
     <string name="debug_mode_hint">用虚拟鼠标指向游戏里的元素，会显示它的信息和选择器\n锁定后可以勾选条件，拼出自己的选择器</string>

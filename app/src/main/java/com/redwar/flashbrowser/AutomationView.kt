@@ -65,10 +65,10 @@ abstract class SheetPage(protected val host: AutomationView) {
 }
 
 /**
- * The panel next to the game with everything about flows. It has a page to begin with, which leads to the presets to run with a tap and to
- * the library with all flows, and from there to a single flow. Each page has a way back to the one before, and the first one has a way back
- * to the main menu. Once the player has opened the panel, it stays there until they close it, whatever goes on in the game, and leaves the
- * rest of the screen to that. What there is to choose or to enter comes up in front of it, see [PopupLayer].
+ * The panel next to the game with everything about flows. It has a page to begin with, which leads to the presets to run with a tap, to the
+ * library with all flows, and from there to a single flow, and to the clicker. Each page has a way back to the one before, and the first
+ * one has a way back to the main menu. Once the player has opened the panel, it stays there until they close it, whatever goes on in the
+ * game, and leaves the rest of the screen to that. What there is to choose or to enter comes up in front of it, see [PopupLayer].
  */
 class AutomationView(context: Context, attrs: AttributeSet) : SideSheet(context, attrs) {
     private enum class Mode { IDLE, RECORDING, PICKING, RUNNING, CAPTURING, CLICKING }
@@ -160,14 +160,6 @@ class AutomationView(context: Context, attrs: AttributeSet) : SideSheet(context,
         addView(log, LayoutParams(views.dp(270), -2, Gravity.TOP or Gravity.LEFT).apply { views.dp(8).let { setMargins(it, it, it, it) } })
     }
 
-    fun openClicker() {
-        if (isBusy || !canClick()) return dialogs.message("请先进入游戏并结束当前操作")
-        leave()
-        pages.clear()
-        pages += clickerPage
-        if (isOpen) showPage(isForward = true) else show(isInPlace = true)
-    }
-
     /** Opens the first page, which is where the main menu leads to. */
     fun openHome() {
         leave()
@@ -192,13 +184,9 @@ class AutomationView(context: Context, attrs: AttributeSet) : SideSheet(context,
     private fun findPages() {
         pages += home
         val last = prefs.getString("page", null).orEmpty()
-        if (last == ClickerPage.PLACE) {
-            pages.clear()
-            pages += clickerPage
-            return
-        }
         val isFlow = runCatching { '/' in last && last in library }.getOrDefault(false)
         if (last == HarvestPage.PLACE) pages += harvest
+        if (last == ClickerPage.PLACE) pages += clickerPage
         if (last == LibraryPage.PLACE || isFlow) pages += flows
         if (isFlow) pages += pageOf(last)
     }
@@ -213,6 +201,11 @@ class AutomationView(context: Context, attrs: AttributeSet) : SideSheet(context,
         new.scroll = 0
         pages += new
         if (isOpen) showPage(isForward = true) else show()
+    }
+
+    fun openClicker() {
+        if (isBusy || !canClick()) return dialogs.message("请先进入游戏并结束当前操作")
+        open(clickerPage)
     }
 
     /** Opens a flow. With a line, that's where to look first. It can also take the place of the one that is open. */
@@ -270,7 +263,7 @@ class AutomationView(context: Context, attrs: AttributeSet) : SideSheet(context,
         popups.closeAll()
         if (page is ClickerPage) stopClicker() else if (mode == Mode.RECORDING || mode == Mode.PICKING) finish()
         prefs.edit { putBoolean("open", false) }
-        isNext = page !is ClickerPage
+        isNext = true
         close()
     }
 

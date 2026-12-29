@@ -45,10 +45,6 @@
         android:title="@string/activity_preview" />
     <group android:id="@id/game">
         <item
-            android:id="@+id/clicker"
-            android:icon="@drawable/drawer_clicker"
-            android:title="@string/clicker" />
-        <item
             android:id="@+id/hide_friends"
             android:icon="@drawable/drawer_friends"
             android:checkable="true"

@@ -32,7 +32,7 @@ class MenuDrawer(context: Context, attrs: AttributeSet) : SideSheet(context, att
     private class Section(val title: Int, vararg val items: Int)
     private val sections = listOf(
         Section(R.string.menu_display, R.id.virtual_mouse, R.id.icon_size, R.id.smooth, R.id.fit_to_screen, R.id.hide_friends),
-        Section(R.string.menu_tools, R.id.clicker, R.id.activity_preview, R.id.stay_online, R.id.show_performance,
+        Section(R.string.menu_tools, R.id.activity_preview, R.id.stay_online, R.id.show_performance,
             R.id.debug_mode, R.id.record_details, R.id.compatible, R.id.export_report),
         Section(R.string.menu_other, R.id.accounts, R.id.show_toolbar, R.id.flash, R.id.desktop_site, R.id.exit),
     )

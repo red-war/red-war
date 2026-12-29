@@ -12,15 +12,17 @@ import com.redwar.flashbrowser.SheetViews.Companion.addBelow
 import com.redwar.flashbrowser.SheetViews.Companion.addWide
 import com.redwar.flashbrowser.SheetViews.Companion.shortenTo
 
-/** Where everything about flows begins. */
+/** Where everything begins that uses the game for the player. */
 class HomePage(host: AutomationView) : SheetPage(host) {
     override val title = "自动化"
 
     override fun show(list: LinearLayout) {
         val harvest = card(R.drawable.drawer_harvest, R.color.drawer_teal, "一键收菜", "勾选要做的事，按顺序自动做完") { host.open(host.harvest) }
         val flows = card(R.drawable.drawer_flow, R.color.drawer_violet, "运行流程", "选一个流程来运行，也可以创建") { host.open(host.flows) }
+        val clicker = card(R.drawable.drawer_clicker, R.color.drawer_blue, "连点器", "记下要点的位置，按顺序反复点", host::openClicker)
         list.addBelow(harvest, views.dp(6))
         list.addBelow(flows, views.dp(10))
+        list.addBelow(clicker, views.dp(10))
     }
 
     private fun card(icon: Int, tint: Int, title: String, about: String, onClick: () -> Unit) = views.row().apply {

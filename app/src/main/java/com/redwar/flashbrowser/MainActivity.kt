@@ -892,10 +892,6 @@ class MainActivity : ComponentActivity() {
             isEnabled = binding.game.isVisible && popups.isEmpty()
         }
         menu.findItem(R.id.accounts).titleCondensed = accounts.current?.title.orEmpty()
-        menu.findItem(R.id.clicker).run {
-            isVisible = screen == Screen.GAME && game.isEnabled
-            isEnabled = binding.automation.canClick() && !binding.automation.isBusy
-        }
         menu.findItem(R.id.virtual_mouse).isChecked = virtualMouse
         menu.findItem(R.id.icon_size).subMenu!!.run {
             if (size() == 0) {
@@ -945,7 +941,6 @@ class MainActivity : ComponentActivity() {
             R.id.choose_server -> web.evaluateJavascript("showServerList()", null)
             R.id.accounts -> binding.accounts.open(isMenuOnLeft, isInPlace = true)
             R.id.automation -> binding.automation.openHome()
-            R.id.clicker -> binding.automation.openClicker()
             R.id.activity_preview -> {
                 activities?.dismiss()
                 activities = ActivityPreviewDialog(this).apply {
