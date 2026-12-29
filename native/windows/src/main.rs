@@ -18,6 +18,8 @@ mod mark;
 #[cfg(windows)]
 mod page;
 #[cfg(windows)]
+mod password;
+#[cfg(windows)]
 mod play;
 #[cfg(windows)]
 mod shop;

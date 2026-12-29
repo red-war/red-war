@@ -6,6 +6,7 @@ import com.redwar.core.FlowLibrary
 import com.redwar.core.FlowProgram
 import com.redwar.core.GameFiles
 import com.redwar.core.GameLink
+import com.redwar.core.Login
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
@@ -18,6 +19,7 @@ import kotlin.concurrent.thread
 class Program(val folder: File) {
     val settings = Settings(File(folder, "settings.json"))
     val accounts = Accounts(File(folder, "accounts.json"))
+    val passwords = Passwords(File(folder, "passwords.json"))
     val library = FlowLibrary.open(folder)
 
     /** All games share the same files, and there's only a single place that downloads them. */
@@ -112,6 +114,17 @@ open class SavedObject(private val file: File) {
     }
 }
 
+/**
+ * What the player logs in with, if they want that to be remembered. The window for that has it encrypted, see `password.rs`, so nothing here
+ * knows more than whether there is something. It's not a part of the settings, since error reports show those.
+ */
+class Passwords(file: File) : SavedObject(file) {
+    operator fun get(login: Login) = json.optString(login.id)
+
+    /** Without a secret, there's nothing left of the last one. */
+    operator fun set(login: Login, secret: String?) = change { put(login.id, secret) }
+}
+
 /** What the player has chosen for all games. */
 class Settings(file: File) : SavedObject(file) {
     /** Which games can be heard: `focused` for the one that the player looks at, `always` or `never`. */
@@ -137,6 +150,11 @@ class Settings(file: File) : SavedObject(file) {
     var hidesFriends: Boolean
         get() = json.optBoolean("hidesFriends", true)
         set(value) = change { put("hidesFriends", value) }
+
+    /** Whether the player has last wanted to have their password remembered, which is a good guess for the next login. */
+    var remembersPasswords: Boolean
+        get() = json.optBoolean("remembersPasswords")
+        set(value) = change { put("remembersPasswords", value) }
 
     /** Whether the main window is always in front of the games. */
     var isOnTop: Boolean

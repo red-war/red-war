@@ -1,6 +1,7 @@
 //! The window for logging in. It shows the game on QQ Games, which opens the game with a link once the player has logged in. That link is all
 //! that the main program needs.
 
+use crate::password::{self, Passwords};
 use crate::{link, page::Page, with_icon};
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -33,6 +34,7 @@ struct Login {
 
     /// Only links to this place can be the one.
     host: String,
+    passwords: Passwords,
     proxy: EventLoopProxy<Event>,
     page: Option<Page>,
     window: Option<Window>,
@@ -53,6 +55,7 @@ pub fn run(task: &Value) {
         script: text("script"),
         folder: text("folder").into(),
         host: text("host"),
+        passwords: Passwords::new(task["remembers"] == true, &text("secret")),
         proxy,
         page: None,
         window: None,
@@ -101,10 +104,15 @@ impl ApplicationHandler<Event> for Login {
         let attributes = with_icon(Window::default_attributes()).with_title(&self.title).with_inner_size(LogicalSize::new(1060, 700));
         let opened = events.create_window(attributes).map_err(|e| e.to_string()).and_then(|window| {
             let page = Page::open(&window, &self.folder, &self.url, |builder| {
-                builder.with_initialization_script_for_main_only(&self.script, false)
+                builder
+                    .with_initialization_script_for_main_only(&self.script, false)
+                    .with_initialization_script_for_main_only(password::SCRIPT, false)
             });
             let page = page.map_err(|e| e.to_string())?;
             self.watch(&page).map_err(|e| e.to_string())?;
+            if let Err(e) = self.passwords.watch(&page.view.webview()) {
+                log::warn!("Passwords can't be remembered: {e}");
+            }
             Ok((window, page))
         });
         match opened {
@@ -138,7 +146,7 @@ impl ApplicationHandler<Event> for Login {
                     url.host_str() == Some(&self.host) && url.query_pairs().any(|(name, value)| name == "openkey" && !value.is_empty())
                 });
                 if is_game {
-                    link::send(json!({ "type": "link", "url": url, "player": self.player() }));
+                    link::send(json!({ "type": "link", "url": url, "player": self.player(), "secret": self.passwords.secret() }));
                     events.exit();
                 }
             }

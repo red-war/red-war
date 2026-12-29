@@ -237,9 +237,11 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
     private fun remove(login: Login) {
         val open = accounts.of(login).filter { it in games }
         if (open.isNotEmpty()) return Look.message(this, "请先关闭这个 QQ 的游戏窗口")
-        val message = "将删除“${login.name}”的登录状态和它的区服列表。\n游戏里的角色不受影响，重新登录就能再玩。"
+        val what = if (program.passwords[login].isEmpty()) "登录状态和它的区服列表" else "登录状态、记住的密码和它的区服列表"
+        val message = "将删除“${login.name}”的$what。\n游戏里的角色不受影响，重新登录就能再玩。"
         if (!Look.confirm(this, "删除账号", message, "删除")) return
         accounts.remove(login)
+        program.passwords[login] = null
         refresh()
     }
 
@@ -259,9 +261,11 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
     fun logIn(wanted: Login?) {
         val login = wanted ?: accounts.prepareLogin()
         if (login in logins) return
+        val secret = program.passwords[login]
         val task = JSONObject().put("type", "log in").put("title", if (wanted == null) "登录 QQ" else "登录：${wanted.name}")
             .put("url", GameLink.LOGIN_PAGE).put("host", GameLink.HOST).put("folder", program.webFolder(login.id).path)
             .put("script", GamePage.loginScript)
+            .put("remembers", secret.isNotEmpty() || program.settings.remembersPasswords).put("secret", secret)
         try {
             logins[login] = WindowProcess(task, "login", { SwingUtilities.invokeLater { onLogin(login, it) } }) {
                 SwingUtilities.invokeLater {
@@ -280,12 +284,17 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
             "link" -> {
                 val number = message.optString("player").takeUnless { message.isNull("player") }
                 val login = accounts.onLoggedIn(message.getString("url"), wanted, number?.let(Accounts::nameFor).orEmpty())
+                if (!message.isNull("secret")) program.passwords[login] = message.getString("secret")
                 if (accounts.of(login).isEmpty()) chosen = accounts.add(login, GameLink.serverOf(message.getString("url")))
                 // Those that have waited for it can go on
                 for (account in accounts.of(login)) games[account]?.takeIf { it.state == OpenGame.State.EXPIRED }?.reload()
                 refresh()
                 toFront()
                 if (login !== wanted && wanted in accounts.logins) Look.message(this, "刚才登录的是另一个 QQ（${login.name}），“${wanted.name}”还没有登录")
+            }
+            "remember" -> {
+                program.settings.remembersPasswords = message.getBoolean("on")
+                if (!message.getBoolean("on")) program.passwords[wanted] = null
             }
             "ended" -> Look.message(this, "登录窗口打不开：${message.optString("error")}\n${WindowProcess.BROWSER_HINT}")
         }
@@ -519,7 +528,7 @@ class GamePanel(private val window: MainWindow, private val program: Program) : 
     /** For when there aren't any accounts yet. */
     private fun welcome() = Look.column().apply {
         addBelow(Look.row(Look.button("登录 QQ", "login", Look.TEAL, isMain = true) { window.logIn(null) }))
-        addBelow(Look.hint("用网页版 QQ 游戏登录，可以扫码。密码由系统自带的浏览器保管，程序看不到。", width = 300), 10)
+        addBelow(Look.hint("用网页版 QQ 游戏登录，可以扫码。用密码登录时勾选“记住密码”，下次会自动填好。密码加密保存在这台电脑上。", width = 300), 10)
         addBelow(Look.link("从 MultiWar 导入账号") { window.importAccounts() }, 14)
     }
 

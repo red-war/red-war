@@ -1,11 +1,9 @@
 //! Pages in WebView2, which is a part of Windows. Each player has a folder for theirs, so that the browser knows who is logged in there.
 
 use std::path::Path;
-use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings4;
-use windows::core::Interface;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::window::Window;
-use wry::{NewWindowResponse, Rect, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows, WebViewExtWindows};
+use wry::{NewWindowResponse, Rect, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows};
 
 /// The game calls functions of its page all the time, also while nobody looks at the window. Browsers usually have pages wait then. The
 /// first features in the list and the sounds are what `wry` has there by itself.
@@ -36,17 +34,6 @@ impl Page {
             .with_general_autofill_enabled(true)
             .with_new_window_req_handler(|_, _| NewWindowResponse::Allow);
         let view = configure(builder).build_as_child(window)?;
-
-        // Has the browser offer to save passwords. They are encrypted for the user of the computer, and nothing here gets to know them.
-        // SAFETY: These are plain settings.
-        let result = unsafe {
-            view.webview().Settings().and_then(|settings| {
-                settings.cast::<ICoreWebView2Settings4>()?.SetIsPasswordAutosaveEnabled(true)
-            })
-        };
-        if let Err(e) = result {
-            log::warn!("Passwords can't be saved: {e}");
-        }
         Ok(Self { view, _context: context })
     }
 
