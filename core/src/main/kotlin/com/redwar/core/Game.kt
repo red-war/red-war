@@ -36,6 +36,13 @@ sealed interface Question {
 
     /** Puts a text into the only field that fits a selector, instead of what's in there. The answer is whether that has worked. */
     class Fill(val selector: String, val text: String) : Question
+
+    /**
+     * Has everything be over after a second that's counted down in functions of the game with one of these texts. With none, or once no flow
+     * runs any more, it takes its time again. The answer tells for which `found` texts there is something, and how many seconds were
+     * `skipped` until now.
+     */
+    class Hurry(val texts: List<String>) : Question
 }
 
 /** What the mouse does. The numbers are those that the player knows them by. */

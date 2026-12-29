@@ -327,8 +327,8 @@ class HelpPopup(host: AutomationView) : SheetPopup(host) {
         }
         list.addBelow(views.caption("应用自带的功能，写在“${Action.USE.word}”后面"))
         for (function in GameFunction.entries) {
-            val details = function.params.filter { it.about.isNotEmpty() }.associate { it.name to it.about } + ("结果" to function.result)
-            addEntry(list, function.word, R.color.drawer_teal, function.about, details)
+            val details = function.params.associate { it.name to it.about } + ("结果" to function.result)
+            addEntry(list, function.word, R.color.drawer_teal, function.about, details.filterValues { it.isNotEmpty() })
         }
         list.addBelow(views.caption("条件"))
         for (type in Condition.Type.entries) addEntry(list, type.word, R.color.drawer_violet, type.about)

@@ -389,6 +389,19 @@ extern "system" fn Java_com_redwar_flashbrowser_GamePlayer_fill(
     ask(handle, id, Question::Fill(selector, string(&mut env, &text)));
 }
 
+/// There's a text on each line.
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_redwar_flashbrowser_GamePlayer_hurry(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    id: jlong,
+    texts: JString,
+) {
+    let texts = string(&mut env, &texts);
+    ask(handle, id, Question::Hurry(texts.lines().map(String::from).collect()));
+}
+
 #[unsafe(no_mangle)]
 extern "system" fn Java_com_redwar_flashbrowser_GamePlayer_cancelClicks(
     _env: JNIEnv,

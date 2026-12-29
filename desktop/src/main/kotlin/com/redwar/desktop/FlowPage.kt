@@ -542,7 +542,8 @@ class HelpWindow(owner: Component) : javax.swing.JFrame("流程可以做什么")
         }
         section("自带的功能，写在“${Action.USE.word}”后面")
         for (function in GameFunction.entries) {
-            entry(function.word, function.about, function.params.filter { it.about.isNotEmpty() }.associate { it.name to it.about } + ("结果" to function.result))
+            val details = function.params.associate { it.name to it.about } + ("结果" to function.result)
+            entry(function.word, function.about, details.filterValues { it.isNotEmpty() })
         }
         section("条件")
         for (type in Condition.Type.entries) entry(type.word, type.about)

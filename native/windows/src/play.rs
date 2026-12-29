@@ -265,6 +265,10 @@ fn listen(current: &Current, proxy: &EventLoopProxy<Event>) {
                         let pixel = |key: &str| message[key].as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(u32::MAX);
                         Question::Tap { x: pixel("x"), y: pixel("y"), width: pixel("width"), height: pixel("height") }
                     }
+                    "hurry" => {
+                        let texts = message["texts"].as_array().into_iter().flatten();
+                        Question::Hurry(texts.filter_map(|text| text.as_str().map(Into::into)).collect())
+                    }
                     _ => Question::Fill(text("selector"), text("text")),
                 };
                 match host() {

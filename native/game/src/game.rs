@@ -12,7 +12,7 @@ use ruffle_common::duration::FloatDuration;
 use ruffle_core::config::Letterbox;
 use ruffle_core::events::{ImeEvent, ImeNotification, MouseButton, MouseWheelDelta, PlayerEvent, PlayerNotification};
 use ruffle_core::font::DefaultFont;
-use ruffle_core::inspect::Selector;
+use ruffle_core::inspect::{Countdowns, Selector};
 use ruffle_core::{Player, PlayerBuilder, USUAL_SCALES, ViewportDimensions, profile};
 use ruffle_frontend_utils::backends::storage::DiskStorageBackend;
 use ruffle_render::backend::RenderBackend;
@@ -36,6 +36,9 @@ fn renderer(player: &mut Player) -> &mut Renderer {
 
 /// How often the game goes on while nobody can see it and there's nothing to do in it, like it did in Flash Player.
 const BACKGROUND_INTERVAL: Duration = Duration::from_millis(500);
+
+/// How often to look for countdowns that shouldn't take as long as they do. A step of them is a second.
+const HURRY_INTERVAL: Duration = Duration::from_millis(200);
 
 /// The game disconnects players who haven't moved the mouse for ten minutes.
 const MOUSE_INTERVAL: Duration = Duration::from_secs(60);
@@ -270,6 +273,10 @@ pub struct Game {
     /// Whether the game can't keep up with its frame rate at the moment.
     is_busy: bool,
 
+    /// What the game doesn't have to wait for at the moment, see `Question::Hurry`.
+    countdowns: Option<Countdowns>,
+    next_hurry: Instant,
+
     /// Only there while somebody wants to know why the game is slow.
     details: Option<Details>,
 }
@@ -315,6 +322,8 @@ impl Game {
             last_shown: 0,
             late_frames: 0,
             is_busy: false,
+            countdowns: None,
+            next_hurry: now,
             details: None,
         }
     }
@@ -547,6 +556,9 @@ impl Game {
             Message::Background(in_background) => self.set_background(in_background),
             Message::Working(is_working) => {
                 self.is_working = is_working;
+                if !is_working {
+                    self.countdowns = None;
+                }
                 self.next_tick = Instant::now();
                 if self.in_background {
                     self.next_release = self.next_tick + if is_working { WORKING_RELEASE_INTERVAL } else { BACKGROUND_DELAY };
@@ -639,6 +651,16 @@ impl Game {
                     return None;
                 }
                 player.inspect(|inspector| inspector.fill(&selector, text)).to_string()
+            }
+            Question::Hurry(texts) => {
+                let skipped = self.countdowns.take().map_or(0, |last| last.skipped());
+                let mut countdowns = Countdowns::new(texts.clone());
+                if !texts.is_empty() {
+                    player.inspect(|inspector| inspector.hurry(&mut countdowns));
+                }
+                let answer = serde_json::json!({ "found": countdowns.found(), "skipped": skipped });
+                self.countdowns = Some(countdowns).filter(|_| !texts.is_empty());
+                answer.to_string()
             }
             Question::Find(selector, keys) => find(&mut player, selector, keys).to_string(),
             Question::Outline(selector, depth) => match selector.parse::<Selector>() {
@@ -1046,6 +1068,10 @@ impl Game {
             }
             let frames_before = player.frames_run();
             player.tick(FloatDuration::from_secs(passed.as_secs_f64()));
+            if let Some(countdowns) = self.countdowns.as_mut().filter(|_| start >= self.next_hurry) {
+                self.next_hurry = start + HURRY_INTERVAL;
+                player.inspect(|inspector| inspector.hurry(countdowns));
+            }
             (player.needs_render(), player.frames_run().wrapping_sub(frames_before))
         };
         self.note_work(Work::Scripts, start);

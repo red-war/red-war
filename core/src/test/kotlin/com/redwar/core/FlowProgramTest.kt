@@ -845,6 +845,23 @@ class FlowProgramTest {
         assertEquals("There's nothing to heal with", 0, play(emptyMap(), "#tMessage[text*=不足]").count("领取", "#bVip"))
     }
 
+    @Test fun expeditionsWithoutAttemptsStartAgainAtOnce() {
+        val worn = "#autoFight_trBtn:gray"
+        val game = Game(mutableSetOf(worn)).apply { react = { if ("#bVip" in it) visible -= worn } }
+        val log = run(builtIn("expedition"), game = game)
+        assertTrue("$log", log.indexOfFirst { "#bVip" in it } < log.indexOfFirst { "#autoCustom_tf" in it })
+        assertEquals(5, log.count("领取", "#bVip"))
+    }
+
+    @Test fun cooldownsAreOnlyLeftOutIfThatIsOn() {
+        for (file in listOf("arena", "expedition")) for ((choice, count) in listOf(null to 1, "开" to 1, "关" to 0)) {
+            val log = run(builtIn(file), choice?.let { mapOf("战斗加速" to it) }.orEmpty())
+            assertEquals("$file: $choice", count, log.count { it == "功能 战斗加速" })
+        }
+        val game = Game().apply { problems["战斗加速"] = "没有找到" }
+        assertTrue("It still goes on", run(builtIn("expedition"), game = game).count("领取", "#bVip") == 5)
+    }
+
     /** There's one after the other. Why the battles have ended only comes after them, and they would also be in front of the settings for the next ones. */
     @Test fun rewardsOfExpeditionsAreClosedFirst() {
         val reward = ".popup_cc:has(> #tTitle[text^=恭喜您通过])"

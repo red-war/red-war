@@ -128,6 +128,10 @@ pub enum Question {
 
     /// Whether this text could be put into the only field that fits a selector.
     Fill(String, String),
+
+    /// Has countdowns be over sooner that are in functions of the game with one of these texts. With none, or once no flow runs any more,
+    /// they take their time again. The answer tells for which texts there is one, and how many steps were left out until now.
+    Hurry(Vec<String>),
 }
 
 /// What went wrong on the thread that has just panicked.

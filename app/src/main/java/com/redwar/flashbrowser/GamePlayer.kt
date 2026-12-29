@@ -187,6 +187,7 @@ class GamePlayer(private val view: GameView, movie: Movie, userAgent: String, pr
             is Question.Press -> press(handle, id, question.selector)
             is Question.Tap -> tap(handle, id, question.x, question.y, question.width, question.height)
             is Question.Fill -> fill(handle, id, question.selector, question.text)
+            is Question.Hurry -> hurry(handle, id, question.texts.joinToString("\n"))
         }
     }
 
@@ -308,6 +309,7 @@ class GamePlayer(private val view: GameView, movie: Movie, userAgent: String, pr
     private external fun getStats(handle: Long): LongArray
     private external fun inspect(handle: Long, id: Long, x: Float, y: Float)
     private external fun fill(handle: Long, id: Long, selector: String, text: String)
+    private external fun hurry(handle: Long, id: Long, texts: String)
     private external fun find(handle: Long, id: Long, selector: String, keys: String)
     private external fun outline(handle: Long, id: Long, selector: String, depth: Int)
     private external fun click(handle: Long, id: Long, selector: String)

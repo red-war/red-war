@@ -101,6 +101,7 @@ class FlowRunner(
                 tellProblem(e.message ?: "执行出错")
                 false
             }
+            stage.endHurry()
             if (isDone && notes == 0 && (isForBase || tasks.size > 1)) note(if (isForBase) "没有可以领取的" else "完成")
             // It's easier to see what has gone wrong with a flow on its own if its windows are still there
             if (tasks.size == 1 && !(isDone && isForBase)) return
@@ -201,6 +202,7 @@ class FlowRunner(
                     }
                 }
                 GameFunction.GENERAL -> stage.findGeneral(choices.optionsOf("将领").values.toList(), ::remember)
+                GameFunction.HURRY -> if (isTrial) null else stage.hurry(choices.optionsOf("战斗"))
                 GameFunction.RANDOM -> {
                     val (first, last) = listOf("从", "到").map { choices[it].toInt() }.sorted()
                     remember("${(first..last).random()}")

@@ -89,6 +89,9 @@ class Stage(private val game: Game, private val isTrial: Boolean, private val re
     /** How many there were when they were last looked at. */
     private var medals: Int? = null
 
+    /** Whether the game leaves out cooldowns, see [hurry]. */
+    private var isInHurry = false
+
     private fun ask(answer: CompletableFuture<String?>): Any {
         try {
             if (Thread.interrupted()) throw InterruptedException()
@@ -200,6 +203,23 @@ class Stage(private val game: Game, private val isTrial: Boolean, private val re
         expect(covered, isCovered = true)
         waitUntil(3.0) { selectors.any(::has) }
         return selectors.filter(::has)
+    }
+
+    /** From now on, cooldowns only take a second. They are given by their names in [COOLDOWNS], along with what the game has for them. */
+    fun hurry(cooldowns: Map<String, String>): String? {
+        val answer = ask(game.ask(Question.Hurry(cooldowns.values.toList()))) as JSONObject
+        isInHurry = true
+        val found = answer.getJSONArray("found").run { List(length(), ::getString) }
+        val missing = cooldowns.filterValues { it !in found }.keys
+        return if (missing.isEmpty()) null else "这个版本的游戏里没有找到${missing.joinToString("、")}的冷却，这次按原来的速度打"
+    }
+
+    /** Has them take their time again, and tells what that has saved. */
+    fun endHurry() {
+        if (!isInHurry) return
+        isInHurry = false
+        val seconds = (ask(game.ask(Question.Hurry(emptyList()))) as JSONObject).getInt("skipped")
+        if (seconds > 0) report("战斗加速：少等了" + (if (seconds >= 60) " ${seconds / 60} 分" else "") + " ${seconds % 60} 秒")
     }
 
     /** Gives the game some time to show what it has got from its server, or to do something else that can't be seen. */

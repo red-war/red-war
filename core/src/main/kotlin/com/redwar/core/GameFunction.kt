@@ -71,6 +71,11 @@ enum class GameFunction(
         "选中的数字",
         Param("从", Param.Type.NUMBER, "1", min = 0, max = 1_000),
         Param("到", Param.Type.NUMBER, "10", min = 0, max = 1_000),
+    ),
+    HURRY(
+        "战斗加速", "从这一步起到流程结束，打完一场只冷却 1 秒，不用等十几秒",
+        "",
+        Param("战斗", Param.Type.CHOICES, options = COOLDOWNS, default = Param.join(COOLDOWNS.keys)),
     );
 
     /** What it's about, which has to be chosen first. */
@@ -83,6 +88,12 @@ enum class GameFunction(
         fun of(word: String) = entries.find { it.word == word }
     }
 }
+
+/**
+ * What has a cooldown between its battles, along with the key of a message that the game has in the same function. All names in its code are
+ * different in each version, but not these.
+ */
+val COOLDOWNS = mapOf("征战" to "pve_netSlow", "争霸战" to "pvp_m_cd")
 
 /** The kinds of generals to hunt, along with the numbers of their pictures. */
 val GENERALS = mapOf("紫元" to "9", "紫帜" to "6", "紫番" to "3", "蓝元" to "8", "蓝帜" to "5", "蓝番" to "2", "绿元" to "7", "绿帜" to "4", "绿番" to "1")

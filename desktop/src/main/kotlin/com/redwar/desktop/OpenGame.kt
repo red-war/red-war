@@ -203,6 +203,7 @@ class OpenGame(private val program: Program, val account: Account) : Game() {
             is Question.Tap -> message.put("what", "tap").put("x", question.x).put("y", question.y)
                 .put("width", question.width).put("height", question.height)
             is Question.Fill -> message.put("what", "fill").put("selector", question.selector).put("text", question.text)
+            is Question.Hurry -> message.put("what", "hurry").put("texts", question.texts)
         }
         return process.send(message)
     }
