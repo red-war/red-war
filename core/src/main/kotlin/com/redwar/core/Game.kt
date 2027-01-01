@@ -17,7 +17,12 @@ sealed interface Question {
      * wrong. The keys are for values to add, like those in a selector, or `*` for all that the game knows, with commas between them. See
      * `core/src/inspect/selector.rs` in Ruffle's source.
      */
-    class Find(val selector: String, val keys: String) : Question
+    class Find(val selector: String, val keys: String) : Question {
+        companion object {
+            /** Instead of a list of keys: just whether anything fits. This can't be a property path. */
+            const val PRESENCE = "?"
+        }
+    }
 
     /** Lists the parts of what fits a selector, down to this depth. This is plain text. */
     class Outline(val selector: String, val depth: Int) : Question

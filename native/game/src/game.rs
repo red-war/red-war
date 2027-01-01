@@ -86,6 +86,8 @@ const LATE_FRAMES: u32 = 40;
 /// Finds everything on the stage that fits a selector. If there's a mistake in that, it's a string with everything from there on.
 fn find(player: &mut Player, selector: &str, keys: &str) -> serde_json::Value {
     match selector.parse::<Selector>() {
+        // Question.Find.PRESENCE: match as usual, but don't describe each result or probe click points for it.
+        Ok(selector) if keys == "?" => player.inspect(|inspector| inspector.has(&selector)).into(),
         Ok(selector) => {
             let keys: Vec<_> = keys.split(',').filter(|key| !key.is_empty()).collect();
             player.inspect(|inspector| inspector.find(&selector, &keys))
@@ -1146,6 +1148,22 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn presence_matches_a_full_search_without_describing_results() {
+        let movie = ruffle_core::tag_utils::SwfMovieData::empty(10, None);
+        let player = PlayerBuilder::new().with_movie(movie).build();
+        let mut player = player.lock().unwrap();
+        assert_eq!(find(&mut player, "*", "?"), true);
+        assert_eq!(find(&mut player, "#absent", "?"), false);
+        for selector in ["*", "#absent", "#absent, *", "*:clickable", "*:nth(2)"] {
+            let found = find(&mut player, selector, "");
+            assert_eq!(find(&mut player, selector, "?"), !found.as_array().unwrap().is_empty());
+        }
+        let error = find(&mut player, "#?", "");
+        assert!(error.is_string());
+        assert_eq!(find(&mut player, "#?", "?"), error);
+    }
 
     #[test]
     fn the_wheel_zooms_by_as_much_as_it_was_turned() {

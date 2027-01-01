@@ -116,7 +116,13 @@ class Stage(private val game: Game, private val isTrial: Boolean, private val re
         return List(found.length()) { Element(found.getJSONObject(it)) }
     }
 
-    fun has(selector: String) = find(selector).isNotEmpty()
+    /** Waiting for something doesn't need its text, bounds or a place where a click would get to it. */
+    fun has(selector: String) = when (val found = ask(game.find(selector, Question.Find.PRESENCE))) {
+        is Boolean -> found
+        // Older game windows still send the whole list.
+        is JSONArray -> found.length() != 0
+        else -> throw IllegalArgumentException("选择器“$selector”从“$found”开始看不懂")
+    }
 
     /** Whether there is something like this. Right after a click, the game can still be about to show it. */
     fun appears(selector: String): Boolean {

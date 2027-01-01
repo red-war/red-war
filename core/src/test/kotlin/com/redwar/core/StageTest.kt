@@ -19,6 +19,8 @@ class StageTest {
         val pictures = mutableListOf<String>()
         var isBlocked = false
         var busyUntil = 0L
+        var sendsListsOnly = false
+        var descriptions = 0
 
         /** Whether the game was busy each time there was an attempt to close something. */
         val attempts = mutableListOf<Boolean>()
@@ -30,7 +32,11 @@ class StageTest {
 
         override fun send(id: Long, question: Question): Boolean {
             onAnswer(id, when (question) {
-                is Question.Find -> JSONArray(named(question.selector).map(::describe)).toString()
+                is Question.Find -> when {
+                    question.selector == "#?" -> JSONObject.quote("?")
+                    !sendsListsOnly && question.keys == "?" -> named(question.selector).isNotEmpty().toString()
+                    else -> JSONArray(named(question.selector).map(::describe)).toString().also { descriptions++ }
+                }
                 is Question.Click -> close()?.let { "${describe(it)}" } ?: "null"
                 else -> "null"
             })
@@ -64,6 +70,21 @@ class StageTest {
             val problem = Stage(this, isTrial = true, notes::add).takeFree("进攻", "#rest", listOf("#button:clickable"), Regex("""机会\D*(\d+)次"""), 1, 0.0, null)
             return problem to notes
         }
+    }
+
+    @Test fun checkingForSomethingDoesNotDescribeIt() {
+        val scene = Scene(3, listOf("a", "b"))
+        val stage = Stage(scene, isTrial = true) {}
+        for (old in listOf(false, true)) {
+            scene.sendsListsOnly = old
+            assertTrue(stage.has("#button"))
+            assertFalse(stage.has("#absent"))
+            val problem = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { stage.has("#?") }
+            assertEquals("选择器“#?”从“?”开始看不懂", problem.message)
+            assertEquals(if (old) 2 else 0, scene.descriptions)
+        }
+        scene.sendsListsOnly = false
+        assertEquals(listOf("a", "b"), stage.find("#button").map { it.name })
     }
 
     /** It has happened that the last chance was said to be gone because something was in front of the button. */
