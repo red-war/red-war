@@ -111,7 +111,7 @@ class Stage(private val game: Game, private val isTrial: Boolean, private val re
 
     /** Finds everything that fits. The keys are for values to add. */
     fun find(selector: String, vararg keys: String): List<Element> {
-        val found = ask(game.find(selector, *keys))
+        val found = ask(game.find(selector, Question.Find.WITHOUT_POINT, *keys))
         require(found is JSONArray) { "选择器“$selector”从“$found”开始看不懂" }
         return List(found.length()) { Element(found.getJSONObject(it)) }
     }

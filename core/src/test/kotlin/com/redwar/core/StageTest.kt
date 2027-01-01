@@ -21,6 +21,7 @@ class StageTest {
         var busyUntil = 0L
         var sendsListsOnly = false
         var descriptions = 0
+        var lastKeys = ""
 
         /** Whether the game was busy each time there was an attempt to close something. */
         val attempts = mutableListOf<Boolean>()
@@ -35,7 +36,10 @@ class StageTest {
                 is Question.Find -> when {
                     question.selector == "#?" -> JSONObject.quote("?")
                     !sendsListsOnly && question.keys == "?" -> named(question.selector).isNotEmpty().toString()
-                    else -> JSONArray(named(question.selector).map(::describe)).toString().also { descriptions++ }
+                    else -> JSONArray(named(question.selector).map(::describe)).toString().also {
+                        descriptions++
+                        lastKeys = question.keys
+                    }
                 }
                 is Question.Click -> close()?.let { "${describe(it)}" } ?: "null"
                 else -> "null"
@@ -85,6 +89,11 @@ class StageTest {
         }
         scene.sendsListsOnly = false
         assertEquals(listOf("a", "b"), stage.find("#button").map { it.name })
+        assertEquals("!point", scene.lastKeys)
+        stage.find("#button", "id", "data.name")
+        assertEquals("!point,id,data.name", scene.lastKeys)
+        scene.find("#button", "id").get()
+        assertEquals("id", scene.lastKeys)
     }
 
     /** It has happened that the last chance was said to be gone because something was in front of the button. */

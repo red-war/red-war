@@ -21,6 +21,9 @@ sealed interface Question {
         companion object {
             /** Instead of a list of keys: just whether anything fits. This can't be a property path. */
             const val PRESENCE = "?"
+
+            /** First in the list of keys when the results won't be used for clicking. */
+            const val WITHOUT_POINT = "!point"
         }
     }
 
