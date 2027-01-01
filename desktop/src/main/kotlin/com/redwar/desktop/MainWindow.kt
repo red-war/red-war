@@ -26,6 +26,7 @@ import javax.swing.Timer
 import com.redwar.desktop.Look.addBelow
 import com.redwar.desktop.Look.onClick
 import com.redwar.desktop.Look.pad
+import kotlin.concurrent.thread
 import kotlin.math.ceil
 import kotlin.math.sqrt
 import kotlin.system.exitProcess
@@ -40,9 +41,16 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
     private val list = Look.column().pad(6, 10, 10)
     private val panel = GamePanel(this, program)
     private val add = Look.button("", "add", Look.TEAL) { logIn(null) }
+    private val logInButton = Look.button("", "login", Look.TEAL, onClick = ::logInAll)
 
     /** The windows for logging in that are open, by the login that they are for. */
     private val logins = HashMap<Login, WindowProcess>()
+
+    /** What the player wants to open as soon as they have logged in. */
+    private val waiting = HashSet<Account>()
+
+    /** Set while everybody in the list is logged in. */
+    private var round: Round? = null
 
     /** The one that the right side is about. */
     var chosen: Account? = accounts.current ?: accounts.all.firstOrNull()
@@ -66,12 +74,12 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
             add(JSplitPane(JSplitPane.HORIZONTAL_SPLIT, sidebar(), panel).apply {
                 border = BorderFactory.createMatteBorder(1, 0, 0, 0, Look.LINE)
                 dividerSize = 5
-                dividerLocation = 290
+                dividerLocation = 380
                 isContinuousLayout = true
             })
         }
         isAlwaysOnTop = program.settings.isOnTop
-        minimumSize = Dimension(760, 420)
+        minimumSize = Dimension(900, 420)
         size = Dimension(1040, 640)
         val place = program.settings.placeOf(PLACE)
         if (place != null) bounds = place.let { (x, y, width, height) -> Rectangle(x, y, width, height) } else setLocationRelativeTo(null)
@@ -85,6 +93,7 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
     private fun toolbar() = JPanel(BorderLayout()).apply {
         pad(9, 12)
         val left = Look.row(
+            logInButton,
             Look.button("打开勾选的账号", "play", Look.TEAL, isMain = true, onClick = ::openChosen),
             Look.button("全部执行", "automation", Look.TEAL) { automation.open(games.keys.toList()) },
             Look.button("全部停止", "power") { stopAll() },
@@ -147,6 +156,7 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
             list.addBelow(Look.hint("还没有账号。登录一次以后，就能在这里直接打开游戏。", width = 200), 16, 6)
         }
         add.text = if (accounts.logins.isEmpty()) "登录 QQ" else "登录另一个 QQ"
+        logInButton.text = if (round == null) "一键登录" else "停止登录"
         for (login in accounts.logins) {
             list.addBelow(headOf(login), 8)
             for (account in accounts.of(login)) list.addBelow(rowFor(account), 1)
@@ -200,8 +210,9 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
             game.state != OpenGame.State.CONNECTED -> Look.label(game.state.word, game.state.color, 12f)
             else -> null
         }
+        val uid = account.uid?.let { Look.label(it, Look.MUTED, 12f) }
         val more = Look.iconButton("more", "更多") { Look.showMenu(it, optionsOf(account)) }
-        add(Look.row(*listOfNotNull<Component>(state, more).toTypedArray(), gap = 2), BorderLayout.EAST)
+        add(Look.row(*listOfNotNull<Component>(state, uid, more).toTypedArray(), gap = 5), BorderLayout.EAST)
         toolTipText = "双击打开"
         onClick { choose(account) }
         onClick(2) { if (account in games) games[account]?.showWindow() else open(account) }
@@ -214,6 +225,7 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
             Look.prompt(this@MainWindow, "改名", account.name, "例如：大号。不填就只显示几区") { accounts.change(account, it) }
             refresh()
         })
+        add("设置 UID" to { askForUid(account) })
         if (game != null) return@buildList
         add("改区服" to {
             Look.prompt(this@MainWindow, "改区服", account.server?.toString().orEmpty(), "几区，只写数字。没玩过的区会从头开始") {
@@ -247,7 +259,7 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
 
     private fun check(login: Login) {
         val link = login.link ?: return Look.message(this, "还没有登录过")
-        kotlin.concurrent.thread(isDaemon = true) {
+        thread(isDaemon = true) {
             val state = GameLink.check(link)
             SwingUtilities.invokeLater {
                 if (state != GameLink.State.UNREACHABLE) login.isExpired = state == GameLink.State.EXPIRED
@@ -257,10 +269,124 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
         }
     }
 
-    /** Has the player log in, either again or as somebody else. The browser keeps the login of each of them on its own. */
+    /** Has the player say which number an account has. */
+    private fun askForUid(account: Account) {
+        val hint = "填游戏画面下方显示的 ID。在这里打开过的账号会自动填好。"
+        Look.prompt(this, "设置 UID · ${account.title}", account.uid.orEmpty(), hint) { text ->
+            val uid = text.ifEmpty { null }
+            accounts.setUid(account, uid)
+            refresh()
+        }
+    }
+
+    /** Whatever has waited for this login can go on. */
+    private fun goOn(login: Login) {
+        for (account in accounts.of(login)) {
+            games[account]?.takeIf { it.state == OpenGame.State.EXPIRED }?.reload()
+            if (waiting.remove(account)) start(account, isActive = true)
+        }
+        refresh()
+    }
+
+    /** Asks the server about these logins. */
+    private fun check(wanted: Collection<Login>, onDone: (Map<Login, GameLink.State>) -> Unit) {
+        val states = wanted.associateWithTo(LinkedHashMap()) { login ->
+            val isOpen = accounts.of(login).any { games[it]?.state in listOf(OpenGame.State.OPENING, OpenGame.State.LOADING, OpenGame.State.CONNECTED) }
+            // To ask while a game is about to connect could keep it from that
+            if (isOpen) GameLink.State.VALID else if (login.link == null) GameLink.State.EXPIRED else null
+        }
+        val links = states.filterValues { it == null }.keys.map { it to it.link!! }
+        thread(name = "links", isDaemon = true) {
+            val answers = links.parallelStream().map { (_, link) -> GameLink.check(link, CHECK_TIME) }.toList()
+            SwingUtilities.invokeLater {
+                links.zip(answers) { (login, _), state ->
+                    states[login] = state
+                    if (state != GameLink.State.UNREACHABLE) login.isExpired = state == GameLink.State.EXPIRED
+                }
+                refresh()
+                onDone(states.mapValues { it.value!! })
+            }
+        }
+    }
+
+    private fun renew(wanted: Set<Login>, onDone: (Set<Login>) -> Unit) = check(wanted) { states ->
+        onDone(states.filterValues { it == GameLink.State.EXPIRED }.keys)
+    }
+
     fun logIn(wanted: Login?) {
+        openLogin(wanted)
+    }
+
+    private fun logInAll() {
+        round?.let { return it.stop() }
+        round = Round().also { it.start() }
+        refresh()
+    }
+
+    /** Logs in everybody in the list, one after another. */
+    private inner class Round {
+        /** Those who still have to do it in a browser, and the one who does at the moment. */
+        private val left = ArrayDeque<Login>()
+        private var current: Login? = null
+        private var isStopped = false
+
+        /** What has become of whom. */
+        private val results = LinkedHashMap<String, MutableSet<String>>()
+        private var problem = ""
+
+        private fun note(result: String, login: Login) {
+            results.getOrPut(result) { LinkedHashSet() } += login.name
+        }
+
+        fun start() {
+            check(accounts.logins) { states ->
+                for ((login, state) in states) when (state) {
+                    GameLink.State.VALID -> note("登录还有效", login)
+                    GameLink.State.EXPIRED -> left += login
+                    GameLink.State.UNREACHABLE -> note("连不上服务器", login)
+                }
+                next()
+            }
+        }
+
+        private fun next() {
+            refresh()
+            if (isStopped) left.onEach { note("没有登录", it) }.clear()
+            val login = left.removeFirstOrNull() ?: return end()
+            // By now, it could have been removed, or there could be a window for it already
+            if (login !in accounts.logins || login in logins) return next()
+            current = login
+            val isOpen = openLogin(login) {
+                current = null
+                note(if (login.hasToLogIn) "没有登录" else "从网页登录", login)
+                next()
+            }
+            if (!isOpen) end()
+        }
+
+        fun stop(problem: String = "") {
+            if (problem.isNotEmpty()) this.problem = problem
+            isStopped = true
+            current?.let(logins::get)?.close()
+        }
+
+        private fun end() {
+            round = null
+            refresh()
+            if (accounts.logins.isEmpty() && !isStopped) return logIn(null)
+            val lines = results.map { (result, names) -> "$result：${names.joinToString("、")}" }
+            val text = (lines + problem).filter { it.isNotEmpty() }.joinToString("\n")
+            if (text.isNotEmpty()) Look.message(this@MainWindow, text)
+        }
+    }
+
+    /**
+     * Has the player log in in a browser, which keeps the login of each of them on its own. The lambda is called once it's closed again. Returns
+     * whether there is one.
+     */
+    private fun openLogin(wanted: Login?, onEnd: () -> Unit = {}): Boolean {
         val login = wanted ?: accounts.prepareLogin()
-        if (login in logins) return
+        if (login in logins) return true
         val secret = program.passwords[login]
         val task = JSONObject().put("type", "log in").put("title", if (wanted == null) "登录 QQ" else "登录：${wanted.name}")
             .put("url", GameLink.LOGIN_PAGE).put("host", GameLink.HOST).put("folder", program.webFolder(login.id).path)
@@ -270,13 +396,17 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
             logins[login] = WindowProcess(task, "login", { SwingUtilities.invokeLater { onLogin(login, it) } }) {
                 SwingUtilities.invokeLater {
                     logins -= login
+                    waiting.removeAll { it.login === login }
                     refresh()
+                    onEnd()
                 }
             }
         } catch (e: IOException) {
             showMissing(e)
+            return false
         }
         refresh()
+        return true
     }
 
     private fun onLogin(wanted: Login, message: JSONObject) {
@@ -286,9 +416,7 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
                 val login = accounts.onLoggedIn(message.getString("url"), wanted, number?.let(Accounts::nameFor).orEmpty())
                 if (!message.isNull("secret")) program.passwords[login] = message.getString("secret")
                 if (accounts.of(login).isEmpty()) chosen = accounts.add(login, GameLink.serverOf(message.getString("url")))
-                // Those that have waited for it can go on
-                for (account in accounts.of(login)) games[account]?.takeIf { it.state == OpenGame.State.EXPIRED }?.reload()
-                refresh()
+                goOn(login)
                 toFront()
                 if (login !== wanted && wanted in accounts.logins) Look.message(this, "刚才登录的是另一个 QQ（${login.name}），“${wanted.name}”还没有登录")
             }
@@ -296,15 +424,26 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
                 program.settings.remembersPasswords = message.getBoolean("on")
                 if (!message.getBoolean("on")) program.passwords[wanted] = null
             }
-            "ended" -> Look.message(this, "登录窗口打不开：${message.optString("error")}\n${WindowProcess.BROWSER_HINT}")
+            "ended" -> {
+                val problem = "登录窗口打不开：${message.optString("error")}\n${WindowProcess.BROWSER_HINT}"
+                // It would be the same with the others
+                round?.stop(problem) ?: Look.message(this, problem)
+            }
         }
     }
 
     private fun showMissing(error: IOException) = Look.message(this, "找不到或者打不开“${WindowProcess.executable.name}”，请重新解压完整的程序。\n${error.message}")
 
-    fun open(account: Account, isActive: Boolean = true) {
+    /** Has the player log in before if they have to. */
+    fun open(account: Account) = renew(setOf(account.login)) { expired ->
+        if (expired.isEmpty()) return@renew start(account, isActive = true)
+        waiting += account
+        if (!openLogin(account.login)) waiting -= account
+    }
+
+    /** If it isn't active, what the player writes still goes to the window that they were in before. */
+    private fun start(account: Account, isActive: Boolean) {
         if (account in games) return
-        if (account.login.link == null) return logIn(account.login)
         val game = OpenGame(program, account)
         game.onChange = {
             if (account === chosen) panel.refreshStatus()
@@ -344,13 +483,15 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
     }
 
     private fun openChosen() {
-        val waiting = accounts.all.filter { it.id in program.settings.chosen && it !in games }
-        if (waiting.isEmpty()) return Look.message(this, if (games.isEmpty()) "先在左边勾选要打开的账号" else "勾选的账号都已经打开了")
-        val (ready, others) = waiting.partition { !it.login.hasToLogIn }
-        // All at once would only get in each other's way
-        ready.forEachIndexed { i, account -> Timer(i * OPENING_GAP + 1) { open(account, isActive = false) }.apply { isRepeats = false }.start() }
-        val names = others.map { it.login.name }.distinct()
-        if (names.isNotEmpty()) Look.message(this, "这些 QQ 要先登录：${names.joinToString("、")}")
+        val wanted = accounts.all.filter { it.id in program.settings.chosen && it !in games }
+        if (wanted.isEmpty()) return Look.message(this, if (games.isEmpty()) "先在左边勾选要打开的账号" else "勾选的账号都已经打开了")
+        renew(wanted.mapTo(LinkedHashSet()) { it.login }) { expired ->
+            // All at once would only get in each other's way
+            wanted.filter { it.login !in expired }.forEachIndexed { i, account ->
+                Timer(i * OPENING_GAP + 1) { start(account, isActive = false) }.apply { isRepeats = false }.start()
+            }
+            if (expired.isNotEmpty()) Look.message(this, "这些 QQ 要先登录，可以点“一键登录”：${expired.joinToString("、") { it.name }}")
+        }
     }
 
     fun stopAll() = games.values.forEach { it.stop() }
@@ -437,6 +578,9 @@ class MainWindow(private val program: Program) : JFrame("红警多开") {
         /** In milliseconds. */
         const val REFRESH_TIME = 1_000
         const val OPENING_GAP = 1_500
+
+        /** For how long to wait for the server before a game is opened anyway. */
+        const val CHECK_TIME = 5_000
         const val MAX_CLOSING_TIME = 6_000
 
         /** The original width of the game in relation to its height, and the height of a window's title. */

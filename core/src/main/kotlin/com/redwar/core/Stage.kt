@@ -32,6 +32,12 @@ class Stage(private val game: Game, private val isTrial: Boolean, private val re
         /** For most of them, it's only this one for as long as the game runs. */
         val name: String = json.optString("name") + json.optString("changingName")
 
+        /** What to call it in front of the player: by what can be read there, and otherwise by what kind of thing it is, if that says anything. */
+        val title get() = label.replace(SPACE, " ").trim().take(20).ifEmpty {
+            // The last one is only something like `Sprite`. Many others have been made unreadable, see [Selectors.named].
+            json.optJSONArray("class")?.run { (0 until length() - 1).map(::getString) }?.find { "-" !in it }.orEmpty()
+        }
+
         /** One of the values that were asked for along with it. */
         operator fun get(key: String): String? = json.optJSONObject("values")?.opt(key)?.toString()
 
@@ -141,10 +147,13 @@ class Stage(private val game: Game, private val isTrial: Boolean, private val re
         val closedBefore = closedCount
         var closed = closedBefore
         var end = uptime() + time
+        var busyAt = 0L
         while (!check()) {
             val now = uptime()
-            // Nothing can happen as long as the game waits for its server
-            if (now > end && !isBusy()) return false
+            if (now > end) {
+                // Nothing can happen as long as the game waits for its server. What's in the way behind that can only be closed afterwards.
+                if (isBusy()) busyAt = now else if (busyAt == 0L || now - busyAt > minOf(time, RECOVERY_TIME)) return false
+            }
             if (now < newsExpectedUntil || !closeNews()) sleep(INTERVAL)
             if (closed != closedCount && closedCount - closedBefore <= MAX_ROW) end = uptime() + time
             closed = closedCount
@@ -203,6 +212,23 @@ class Stage(private val game: Game, private val isTrial: Boolean, private val re
         expect(covered, isCovered = true)
         waitUntil(3.0) { selectors.any(::has) }
         return selectors.filter(::has)
+    }
+
+    /** Why a click doesn't get to any of these things, or null if they aren't there at all. */
+    private fun obstacleOf(selectors: List<String>): String? {
+        val part = selectors.map(Selectors::anywhere).find(::has) ?: return null
+        val (x, y) = find(part).firstOrNull()?.rect?.let { (left, top, width, height) -> left + width / 2 to top + height / 2 } ?: return null
+        val own = find(Selectors.windows(part, LAYERS).joinToString()).lastOrNull()?.name
+        val all = find(LAYERS.joinToString { "$it > *" })
+        val front = all.drop(all.indexOfLast { it.name == own } + 1)
+        fun covers(other: Element) = other.rect.let { (left, top, width, height) -> x in left..left + width && y in top..top + height }
+        val windows = findWindows().map { it.name }
+        val inFront = if (front.none(::covers)) emptyList() else front.filter { covers(it) || it.name in windows }
+        val names = inFront.map { it.title }.filter { it.isNotEmpty() }.distinct()
+        if (names.isNotEmpty()) return "被挡住了：${names.joinToString("、")}"
+        // Then it's something within the same window, or the button itself
+        val target = (ask(game.ask(Question.At(x.toFloat(), y.toFloat()))) as? JSONObject)?.let { ElementInfo.parse("$it") }
+        return "点不到" + if (target == null) "" else "，那里是 ${target.selector}"
     }
 
     /** From now on, cooldowns only take a second. They are given by their names in [COOLDOWNS], along with what the game has for them. */
@@ -449,7 +475,10 @@ class Stage(private val game: Game, private val isTrial: Boolean, private val re
         fun numberIn(text: String?) = text?.let(free::find)?.run { groupValues.getOrElse(1) { value } }?.toIntOrNull()
         val initial = numberIn(text(counter)) ?: return NOTHING
         val available = if (initial == 0) emptyList() else available(buttons)
-        if (available.isEmpty()) return NOTHING
+        if (available.isEmpty()) {
+            val obstacle = if (initial == 0) null else obstacleOf(buttons)
+            return if (obstacle == null) NOTHING else "还有 $initial 次，但是$obstacle"
+        }
         if (isTrial) return null.also { note("$what：还能免费 $initial 次") }
         var count = 0
         var problem: String? = null
@@ -910,28 +939,31 @@ class Stage(private val game: Game, private val isTrial: Boolean, private val re
         val now = uptime()
         seenAt.keys.retainAll(windows.map { it.name }.toSet())
         for (window in windows) seenAt.getOrPut(window.name) { now }
-        val window = windows.lastOrNull { it.name !in expected } ?: return false
-        if (!isEnd && now - seenAt.getValue(window.name) < settlingTime) return false
+        val others = windows.filter { it.name !in expected }
+        fun isReady(window: Element) = isEnd || now - seenAt.getValue(window.name) >= settlingTime
+        val front = others.lastOrNull() ?: return false
+        // Something in front can come up again and again. What's behind it doesn't have to wait for that if a click gets there.
+        val window = if (isReady(front)) front else others.lastOrNull { isReady(it) && has(closeButtons(Selectors.named(it.name))) } ?: return false
         // That's up to [fight], which has to tell how it went
         val selector = Selectors.named(window.name)
         if (!isEnd && has("$selector:has($OUTCOME)")) return false
         if (onlyMessages && !has("$selector #tMessage")) return false
-        close(window.name)
+        // Clicks don't get to anything as long as the game waits for its server
+        if (has(WAITING)) return false
+        close(window.name, window.title)
         return true
     }
 
-    private fun close(name: String) {
+    private fun close(name: String, title: String) {
         val window = Selectors.named(name)
         if (has("$window [text=重新连接]")) throw StopException("游戏的连接已经断开，请先在游戏里点“重新连接”")
         val message = text("$window #tMessage").orEmpty()
         val tries = attempts.merge(name, 1, Int::plus)!!
         if (tries == 1 && message.isNotBlank()) messages += message
         if (tries > MAX_TRIES) {
-            throw StopException("有一个窗口关不掉" + if (message.isBlank()) "" else "：$message")
+            throw StopException("有一个窗口关不掉" + message.ifBlank { title }.let { if (it.isEmpty()) "" else "：$it" })
         }
-        val buttons = CLOSE_BUTTONS.map { "$window $it" } + listOf("$window:has($ADVICE) #btn1_trBtn", "$window $SLOW_REPAIR")
-        val isClicked = ask(game.ask(Question.Click(buttons.joinToString { it + CLICKABLE }))) is JSONObject ||
-            !has("$window $CROSS") && answer(window, message)
+        val isClicked = ask(game.ask(Question.Click(closeButtons(window)))) is JSONObject || !has("$window $CROSS") && answer(window, message)
         // It takes a moment to go away
         val end = uptime() + if (isClicked) 1_500 else 300
         while (has(window)) {
@@ -940,6 +972,10 @@ class Stage(private val game: Game, private val isTrial: Boolean, private val re
         }
         closedCount++
     }
+
+    /** Whatever closes a window without agreeing to anything, as far as a click gets there. */
+    private fun closeButtons(window: String) =
+        (CLOSE_BUTTONS.map { "$window $it" } + listOf("$window:has($ADVICE) #btn1_trBtn", "$window $SLOW_REPAIR")).joinToString { it + CLICKABLE }
 
     /**
      * Some messages can only be closed with a button. That's harmless if it's the only one and doesn't stand for a decision. Otherwise,
@@ -954,10 +990,15 @@ class Stage(private val game: Game, private val isTrial: Boolean, private val re
         return press(button)
     }
 
-    /** Closes every window. */
+    /** Closes every window, except for something that comes up again each time. */
     fun closeAll() {
         expected = emptySet()
-        while (closeNews(isEnd = true)) Thread.sleep(200)
+        val closedBefore = closedCount
+        while (findWindows().isNotEmpty()) {
+            if (closedCount - closedBefore >= MAX_ROW) return note("有窗口关掉后总是马上又弹出来，先不管它")
+            if (!isBusy()) closeNews(isEnd = true)
+            Thread.sleep(200)
+        }
     }
 
     /** Gets everything out of the way that isn't about the base. */
@@ -1011,6 +1052,7 @@ class Stage(private val game: Game, private val isTrial: Boolean, private val re
 
         private const val NOT_FOUND = "没有找到"
         private val NUMBER = Regex("""-?\d+(\.\d+)?""")
+        private val SPACE = Regex("""\s+""")
 
         /** How long the game itself can take to answer, in seconds. */
         private const val ANSWER_TIME = 30L
@@ -1025,6 +1067,9 @@ class Stage(private val game: Game, private val isTrial: Boolean, private val re
         /** How long the server can take to answer. In seconds, and in milliseconds while the game says that it's waiting. */
         private const val MAX_REACTION_TIME = 8.0
         private const val MAX_WAITING = 60_000L
+
+        /** How much time to leave after that for what couldn't be closed in the meantime, in milliseconds. */
+        private const val RECOVERY_TIME = 3_000L
 
         /** How much time to leave at least between clicks, and before closing a window that has come up. In milliseconds. */
         private const val MIN_GAP = 700L

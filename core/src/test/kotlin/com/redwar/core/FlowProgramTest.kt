@@ -887,6 +887,50 @@ class FlowProgramTest {
         assertEquals(3 to 0, poor.count("点击", "$reward > #bAction") to poor.count("领取", "#bVip"))
     }
 
+    /** After a defeat, the game explains in front of everything how to become stronger. MultiWar closes that as well. */
+    @Test fun arenaGoesOnAfterDefeats() {
+        val attack = ".clsPvpCanAtk > #btnAttack:clickable:nth(1)|.clsPvpCanAtk > #btnAttack:clickable:first"
+        val (advice, close, empty) = listOf("#btnDisbaled", "*:has(> #btnDisbaled) > #btn1_trBtn", "#mcRank #rTimes[text*=：0次]")
+        /** The reasons are why there can't be an attack, each time after the window came up. */
+        fun play(rest: Int, vararg reasons: String?): List<String> {
+            var (left, count) = rest to 0
+            val game = Game()
+            fun prepare() {
+                val reason = if (left == 0) "" else reasons.getOrNull(count++)
+                if (reason == null) game.problems -= attack else game.problems[attack] = reason
+                if (left == 0) game.visible += empty
+            }
+            game.react = {
+                when (it) {
+                    attack -> left--
+                    "打完战斗" -> {
+                        game.visible += advice
+                        prepare()
+                    }
+                    close -> game.visible -= advice
+                    "[_id=PVP0]" -> prepare()
+                }
+            }
+            return run(builtIn("arena"), mapOf("争霸战" to "国家争霸战"), game = game)
+        }
+        val usual = play(4)
+        assertEquals("$usual", listOf(4, 4, 1), listOf(usual.count("领取", "#btnAttack"), usual.count("点击", close), usual.count("打开", "[_id=PVP0]")))
+        assertTrue("$usual", usual.indexOfFirst { close in it } < usual.withIndex().filter { it.value == "领取 $attack" }[1].index)
+
+        // It's only over if the game says so. Until then, opening everything again helps against whatever is in the way.
+        val covered = "还有 3 次，但是被挡住了：别的窗口"
+        val blocked = play(4, null, covered, covered, null)
+        assertEquals("$blocked", listOf(4, 2, 3), listOf(blocked.count("领取", "#btnAttack"), blocked.count { it == "国家争霸战进攻：$covered" }, blocked.count("打开", "[_id=PVP0]")))
+        val hopeless = play(4, null, covered, covered, covered, covered)
+        assertEquals("$hopeless", listOf(1, 3, 3), listOf(hopeless.count("领取", "#btnAttack"), hopeless.count { covered in it }, hopeless.count("打开", "[_id=PVP0]")))
+
+        // Without the window or its list, nobody can be attacked. That doesn't say that it's over either.
+        for ((selector, step) in mapOf("#mcRank #rTimes" to "等战斗冷却", ".clsPvpCanAtk > #btnAttack" to "等对手列表")) {
+            val missing = run(builtIn("arena"), mapOf("争霸战" to "国家争霸战"), game = Game().apply { problems[selector] = "一直没有出现" })
+            assertEquals("$missing", listOf(0, 3, 3), listOf(missing.count("领取", "#btnAttack"), missing.count { it == "$step：一直没有出现" }, missing.count("打开", "[_id=PVP0]")))
+        }
+    }
+
     @Test fun expeditionsThatDoNotStartAreNotReset() {
         val running = "#cancelAutoFight_trBtn"
         fun play(answer: String) = Game().apply {

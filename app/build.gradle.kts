@@ -11,7 +11,7 @@ android {
         applicationId = "com.redwar.flashbrowser"
         minSdk = 26
         targetSdk = 35
-        versionCode = 28
+        versionCode = 33
         // Only test versions have something behind the number, which is given by -PversionSuffix=-beta1
         versionName = "${property("gameVersion")}${findProperty("versionSuffix") ?: ""}"
     }

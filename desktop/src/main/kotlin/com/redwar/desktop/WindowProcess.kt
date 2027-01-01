@@ -72,6 +72,15 @@ class WindowProcess(task: JSONObject, name: String, private val onMessage: (JSON
         }
     }
 
+    /** Nothing more is to come, so it ends by itself. */
+    fun close() = synchronized(output) {
+        try {
+            output.close()
+        } catch (_: IOException) {
+            // It has ended already
+        }
+    }
+
     /** Has it end at once. Usually, it's told to do that itself. */
     fun kill() {
         process.destroyForcibly()

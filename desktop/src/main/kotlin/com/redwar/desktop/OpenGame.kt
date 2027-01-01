@@ -43,6 +43,9 @@ class OpenGame(private val program: Program, val account: Account) : Game() {
     /** Called when the player clicks on what the page has for logging in again. That only loads the page again by itself, which is of no use. */
     var onLoginWanted: () -> Unit = {}
 
+    /** Called when it turns out that the login doesn't work any more. */
+    var onExpired: () -> Unit = {}
+
     /** Called once the window is gone, for whatever reason. */
     var onClosed: () -> Unit = {}
 
@@ -81,7 +84,8 @@ class OpenGame(private val program: Program, val account: Account) : Game() {
     /** While a flow runs, the real mouse has nothing to do with the game. */
     override val hasMouse get() = false
 
-    private val link = account.link!!
+    /** What the page was opened with. */
+    private var link = account.link!!
     private lateinit var process: WindowProcess
 
     /** Has to be called once before anything else. If it isn't active, what the player writes still goes to the window that they were in before. */
@@ -171,7 +175,8 @@ class OpenGame(private val program: Program, val account: Account) : Game() {
     fun reload() {
         stop()
         state = State.OPENING
-        tell("open") { put("url", account.link ?: link) }
+        link = account.link ?: link
+        tell("open") { put("url", link) }
         log.add("刷新游戏", Look.MUTED)
     }
 
@@ -328,7 +333,7 @@ class OpenGame(private val program: Program, val account: Account) : Game() {
         if (server != null && account.server != null && server != account.server) {
             log.add("窗口里换到了 $server 区。刷新后会回到 ${account.server} 区；要固定打开它，请在左边添加区服", Look.GOLD)
         } else if (server != null) {
-            program.accounts.visit(account, server, info.level)
+            program.accounts.visit(account, server, info.level, info.uid)
         }
         state = State.LOADING
     }
@@ -344,19 +349,23 @@ class OpenGame(private val program: Program, val account: Account) : Game() {
         hasStarted = false
         Timer(NO_GAME_TIME) {
             if (hasStarted || state != State.OPENING) return@Timer
+            val link = link
             thread(isDaemon = true) {
-                val result = GameLink.check(account.link ?: link)
-                later { if (!hasStarted && state == State.OPENING) onNoGame(result) }
+                val result = GameLink.check(link)
+                later { if (!hasStarted && state == State.OPENING && link == this.link) onNoGame(result) }
             }
         }.apply { isRepeats = false }.start()
     }
 
     private fun onNoGame(result: GameLink.State) {
+        // Another account of the same player could have got a new login in the meantime
+        if (result != GameLink.State.UNREACHABLE && account.link != null && account.link != link) return reload()
         when (result) {
             GameLink.State.EXPIRED -> {
                 account.login.isExpired = true
                 log.add("“${account.login.name}”的登录已过期，重新登录以后会自动刷新", Look.DANGER)
                 state = State.EXPIRED
+                onExpired()
             }
             GameLink.State.UNREACHABLE -> {
                 log.add("打不开游戏页面，请检查网络后刷新", Look.DANGER)

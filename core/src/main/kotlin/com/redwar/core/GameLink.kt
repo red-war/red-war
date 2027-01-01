@@ -45,24 +45,37 @@ object GameLink {
 
     fun withoutServer(link: String) = link.replace(Regex("&$SERVER=[^&]*"), "")
 
-    /** What the page tells the game about the player. */
-    class Info(val server: Int?, val level: Int?)
+    /** What the page tells the game about the player. The number is the one that they can see below the game, see [Account.uid]. */
+    class Info(val server: Int?, val level: Int?, val uid: String?)
 
     /** From the variables that the page has for the game, which look like those of a link. */
     fun infoFrom(variables: String) = parametersOf("?$variables").run {
-        Info(get(SERVER)?.toIntOrNull()?.plus(1), get("level")?.toIntOrNull()?.takeIf { it > 0 })
+        Info(get(SERVER)?.toIntOrNull()?.plus(1), get("level")?.toIntOrNull()?.takeIf { it > 0 }, get("uid")?.takeIf(Accounts::isUid))
     }
 
-    /** Asks the server whether a link still works. This takes a while. */
-    fun check(link: String): State = try {
-        val connection = (URL(link).openConnection() as HttpURLConnection).apply {
-            connectTimeout = TIMEOUT
-            readTimeout = TIMEOUT
-        }
-        val page = connection.inputStream.use { it.readBytes() }.decodeToString()
+    /** What there is at a link: whether it still works, and if so, who it opens the game for. */
+    class Page(val state: State, val info: Info?)
+
+    internal fun pageFrom(content: String): Page {
         // Without a login that works, there's still a page, but not with the game
-        if (".swf" in page) State.VALID else State.EXPIRED
+        if (".swf" !in content) return Page(State.EXPIRED, null)
+        fun number(pattern: String) = Regex(pattern).find(content)?.groupValues?.get(1)
+        val uid = number("""var uid = "(\d+)"""") ?: number("""[?&;]uid=(\d+)""")
+        // There could be other levels as well
+        val level = Regex("""[^"'\s<>]*\buid=\d+[^"'\s<>]*""").find(content)?.let { infoFrom(it.value.replace("&amp;", "&")).level }
+        return Page(State.VALID, Info(number("""[?&;]$SERVER=(\d+)""")?.toIntOrNull()?.plus(1), level, uid))
+    }
+
+    /** Asks the server whether a link still works. This takes a while, but not much longer than the time in milliseconds. */
+    fun check(link: String, time: Int = TIMEOUT) = look(link, time).state
+
+    fun look(link: String, time: Int = TIMEOUT): Page = try {
+        val connection = (URL(link).openConnection() as HttpURLConnection).apply {
+            connectTimeout = time
+            readTimeout = time
+        }
+        pageFrom(connection.inputStream.use { it.readBytes() }.decodeToString())
     } catch (_: IOException) {
-        State.UNREACHABLE
+        Page(State.UNREACHABLE, null)
     }
 }

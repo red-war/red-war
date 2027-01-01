@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
+import java.nio.file.FileSystemException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
@@ -34,10 +35,18 @@ class Account(
     var level: Int? = null,
     /** The preset that is used for it when all accounts do theirs. */
     var preset: String = FlowLibrary.DEFAULT,
+    uid: String? = null,
 ) {
     var name = name
         internal set
     var server = server
+        internal set
+
+    /**
+     * The number that the player has on this server, which the page of the game shows below it. With that, they can be found in the QQ Games hall
+     * if they are already playing there. Only the program for Windows does that.
+     */
+    var uid = uid
         internal set
 
     /** With a login that works, this opens the game. */
@@ -83,7 +92,7 @@ class Accounts(private val file: File) {
             val login = logins.find { it.id == item.getString("login") } ?: continue
             all += Account(
                 item.getString("id"), login, item.optString("name"), item.optInt("server").takeIf { it > 0 }, item.optInt("level").takeIf { it > 0 },
-                item.optString("preset").ifEmpty { FlowLibrary.DEFAULT },
+                item.optString("preset").ifEmpty { FlowLibrary.DEFAULT }, item.optString("uid").ifEmpty { null },
             )
         }
         last = find(content.optString("current"))
@@ -96,13 +105,20 @@ class Accounts(private val file: File) {
             .put("logins", JSONArray(logins.map { JSONObject().put("id", it.id).put("name", it.name).put("link", it.link) }))
             .put("accounts", JSONArray(all.map {
                 JSONObject().put("id", it.id).put("login", it.login.id).put("name", it.name).put("server", it.server).put("level", it.level)
-                    .put("preset", it.preset)
+                    .put("preset", it.preset).put("uid", it.uid)
             }))
             .put("current", current?.id)
         file.absoluteFile.parentFile.mkdirs()
         val copy = File(file.path + ".tmp")
         copy.writeText(content.toString(1))
-        Files.move(copy.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        // Something else can have a look at the file just then, such as a virus scanner. That never takes long.
+        for (tries in MAX_TRIES downTo 0) try {
+            Files.move(copy.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            break
+        } catch (e: FileSystemException) {
+            if (tries == 0) throw e
+            Thread.sleep(PAUSE)
+        }
     }
 
     fun find(id: String) = all.find { it.id == id }
@@ -145,6 +161,49 @@ class Accounts(private val file: File) {
         return login
     }
 
+    /** The login that a link is for, if there is one. As long as it hasn't got any link, it's known by the number of one of its accounts. */
+    fun loginFor(link: String, uid: String?): Login? {
+        val player = GameLink.playerOf(link)
+        return logins.find { known -> known.link?.let(GameLink::playerOf) == player }
+            ?: all.find { uid != null && it.uid == uid }?.login?.takeIf { it.link == null }
+    }
+
+    /**
+     * Somebody with this login was found to play somewhere else. Returns the account that this is, which gets to know what there is about them. If
+     * there isn't any yet, it's only added if the player wants that.
+     */
+    fun identify(login: Login, info: GameLink.Info, isAdding: Boolean): Account? {
+        val (server, uid) = info.server to info.uid
+        val own = of(login)
+        val account = own.find { server != null && it.server == server }
+            ?: own.find { uid != null && it.uid == uid && (server == null || it.server == null) }
+            // Until now, it wasn't known which one this is
+            ?: own.find { it.server == null && it.uid == null }
+            ?: if (isAdding && (server != null || own.isEmpty())) add(login, server) else return null
+        account.server = server ?: account.server
+        account.level = info.level ?: account.level
+        if (uid != null) give(account, uid)
+        save()
+        return account
+    }
+
+    /** Nobody else can have the same one, unless that was a mistake. */
+    private fun give(account: Account, uid: String) {
+        all.filter { it.uid == uid }.forEach { it.uid = null }
+        account.uid = uid
+    }
+
+    /** The player says which number an account has, or that it doesn't have any. */
+    fun setUid(account: Account, uid: String?) {
+        if (uid != null) {
+            require(isUid(uid)) { "UID 只有数字" }
+            val other = all.find { it !== account && it.uid == uid }
+            require(other == null) { "“${other?.title}”已经是这个 UID 了" }
+        }
+        account.uid = uid
+        save()
+    }
+
     /** The name can be empty. */
     fun add(login: Login, server: Int?, name: String = "", level: Int? = null): Account {
         requireFree(login, server)
@@ -170,7 +229,10 @@ class Accounts(private val file: File) {
         requireFree(account.login, server, except = account)
         if (name.isNotEmpty()) require(name, all.filter { it !== account }.map { it.name })
         account.name = name
-        if (account.server != server) account.level = null
+        if (account.server != server) {
+            account.level = null
+            account.uid = null
+        }
         account.server = server
         save()
     }
@@ -179,13 +241,14 @@ class Accounts(private val file: File) {
      * The game has started on this server. That can be another one than that of the account, because the player has changed to it in the game.
      * Returns the account for it, which is a new one if they haven't been there before, and makes it the current one.
      */
-    fun visit(from: Account, server: Int, level: Int?): Account {
+    fun visit(from: Account, server: Int, level: Int?, uid: String? = null): Account {
         val account = of(from.login).find { it.server == server }
             // Until now, it wasn't known which one this is
             ?: from.takeIf { it.server == null }?.also { it.server = server }
             ?: Account(newId(), from.login, "", server).also { all.add(all.indexOf(from) + 1, it) }
         if (from !== account && from.server == null) all -= from
         account.level = level ?: account.level
+        if (uid != null) give(account, uid)
         current = account
         return account
     }
@@ -220,6 +283,9 @@ class Accounts(private val file: File) {
                 val own = red.optString("remark").take(MAX_NAME)
                 add(login, server, own.takeIf { new -> all.none { it.name == new } }.orEmpty())
             }
+            // There's only one for all of the servers. If it's that of another one, that comes out as soon as the player is found with it.
+            val uid = item.optString("id").takeIf { id -> isUid(id) && all.none { it.uid == id } } ?: continue
+            of(login).firstOrNull()?.let { it.uid = it.uid ?: uid }
         }
         save()
         return all.size - before
@@ -229,7 +295,14 @@ class Accounts(private val file: File) {
         /** What to call somebody who has logged in with this number. It's private, so only its end is shown. */
         fun nameFor(number: String) = "QQ 尾号 ${number.takeLast(4)}"
 
+        /** They can have any number of digits. */
+        fun isUid(text: String) = text.isNotEmpty() && text.all { it in '0'..'9' }
+
         const val MAX_NAME = 20
         const val MAX_SERVER = 9_999
+
+        /** How often to try to save something again, and after how many milliseconds. */
+        private const val MAX_TRIES = 40
+        private const val PAUSE = 25L
     }
 }
