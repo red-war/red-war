@@ -135,14 +135,16 @@ class GameFiles(
             return null
         }
         try {
-            val content = Channels.newInputStream(channel).buffered(BUFFER)
+            // Most pictures are much smaller than the buffer for a movie. This includes the header.
+            val size = channel.size()
+            val content = Channels.newInputStream(channel).buffered(size.coerceIn(1, BUFFER.toLong()).toInt())
             val input = DataInputStream(content)
             if (input.readInt() == FORMAT) {
                 val fields = input.readInt()
                 val length = input.readLong()
                 val (address, type, tag, modified) = List(4) { input.readUTF().ifEmpty { null } }
                 // They can be shorter than they were after the phone has lost its power
-                val isWhole = channel.size() == 2L * Int.SIZE_BYTES + fields + length
+                val isWhole = length >= 0 && size == 2L * Int.SIZE_BYTES + fields + length
                 if (isWhole && address == url) return Stored(file, Description(url, type, tag, modified), length, content)
             }
         } catch (_: IOException) {
@@ -218,7 +220,14 @@ class GameFiles(
         /** The longest time in case that something changes without an update. */
         private const val WEEK = 7 * 24 * HOUR
 
-        private fun nameFor(url: String) =
-            MessageDigest.getInstance("MD5").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+        private const val HEX = "0123456789abcdef"
+
+        private fun nameFor(url: String) = buildString(32) {
+            for (byte in MessageDigest.getInstance("MD5").digest(url.toByteArray())) {
+                val value = byte.toInt() and 255
+                append(HEX[value shr 4])
+                append(HEX[value and 15])
+            }
+        }
     }
 }

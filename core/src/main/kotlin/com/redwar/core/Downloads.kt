@@ -121,7 +121,8 @@ class Downloads(
 
     private fun passOn(request: Request, stored: GameFiles.Stored) {
         receiver?.onResponse(request.id, 200, stored.description.url, stored.description.type, stored.length, false) ?: return
-        val buffer = ByteArray(BUFFER)
+        if (stored.length == 0L) return
+        val buffer = ByteArray(minOf(stored.length, BUFFER.toLong()).toInt())
         while (receiver != null) {
             val length = stored.read(buffer)
             if (length < 0 || receiver?.onData(request.id, buffer, length) != true) break

@@ -90,6 +90,34 @@ class DownloadsTest {
         }
     }
 
+    @Test fun cachedPicturesDoNotNeedMovieSizedBuffers() {
+        for (size in listOf(0, 1, 700, 65_535, 65_536, 65_537)) {
+            val expected = content.copyOf(size)
+            files.Draft(GameFiles.Description(url, "image/png", null, null)).use {
+                it.write(expected, size)
+                it.finish(System.currentTimeMillis())
+            }
+            val buffers = mutableListOf<Int>()
+            val receiver = object : Receiver() {
+                override fun onData(id: Long, data: ByteArray, length: Int): Boolean {
+                    buffers += data.size
+                    return super.onData(id, data, length)
+                }
+            }
+            val downloads = Downloads(files, "", "", receiver)
+            try {
+                downloads.start(request(1))
+                assertTrue(receiver.done.await(5, TimeUnit.SECONDS))
+                assertEquals(listOf(1L), receiver.responses.toList())
+                assertEquals(listOf(1L to null), receiver.ends.toList())
+                assertArrayEquals(expected, receiver.data.toByteArray())
+                assertEquals(if (size == 0) emptySet() else setOf(minOf(size, 65_536)), buffers.toSet())
+            } finally {
+                downloads.close()
+            }
+        }
+    }
+
     @Test fun closingStopsTheCurrentFilesAndDiscardsTheQueue() {
         save()
         val started = CountDownLatch(Downloads.MOST)
