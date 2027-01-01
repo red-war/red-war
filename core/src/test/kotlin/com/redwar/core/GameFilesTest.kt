@@ -187,6 +187,19 @@ class GameFilesTest {
         assertEquals((5..10).toList(), left)
     }
 
+    @Test fun onlyAbandonedDraftsAreRemovedAtTheLimit() {
+        val now = 20_000_000L
+        val hour = 3_600_000L
+        val picture = ByteArray(1000) { it.toByte() }
+        save(PICTURE, picture, 1_000_000)
+        val fresh = File(folder, "new1.tmp").apply { writeText("draft"); setLastModified(now - hour) }
+        val stale = File(folder, "new2.tmp").apply { writeText("draft"); setLastModified(now - 2 * hour) }
+        files.tidyUp(now, folder.listFiles()!!.sumOf { it.length() })
+        assertTrue(fresh.exists())
+        assertFalse(stale.exists())
+        assertArrayEquals(picture, read(PICTURE))
+    }
+
     @Test fun abandonedFilesGoAway() {
         val draft = files.Draft(GameFiles.Description(PICTURE, null, null, null))
         val file = folder.listFiles()!!.single()

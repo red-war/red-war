@@ -191,14 +191,17 @@ class GameFiles(
     /** Deletes what isn't needed any more. This can take a while. */
     fun tidyUp(now: Long, limit: Long = MAX_SIZE) {
         File(folder, OLD).deleteRecursively()
-        val files = folder.listFiles().orEmpty().associateWith { it.length() }
-        var excess = files.values.sum() - limit
-        // A bit more than necessary, so that there isn't something to do each time
+        val files = folder.listFiles() ?: return
+        val sizes = LongArray(files.size) { files[it].length() }
+        var excess = sizes.sum() - limit
+        // Only drafts need a timestamp while everything still fits. Otherwise make a bit of room for next time, oldest files first.
+        val times = if (excess > 0) LongArray(files.size) { files[it].lastModified() } else null
+        val order = if (times == null) files.indices else files.indices.sortedBy { times[it] }
         if (excess > 0) excess += limit / 4
-        val times = files.keys.associateWith { it.lastModified() }
-        for (file in files.keys.sortedBy(times::get)) {
-            val isAbandoned = file.name.startsWith(NEW) && now - times.getValue(file) > HOUR
-            if ((excess > 0 || isAbandoned) && file.delete()) excess -= files.getValue(file)
+        for (i in order) {
+            val file = files[i]
+            val isAbandoned = file.name.startsWith(NEW) && now - (times?.get(i) ?: file.lastModified()) > HOUR
+            if ((excess > 0 || isAbandoned) && file.delete()) excess -= sizes[i]
         }
     }
 
