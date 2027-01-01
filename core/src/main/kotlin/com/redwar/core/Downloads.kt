@@ -152,9 +152,13 @@ class Downloads(
                 draft = files.Draft(GameFiles.Description(request.url, type, tag, modified))
             }
             try {
-                val buffer = ByteArray(BUFFER)
+                // Most images fit into one read. Keep a reasonable minimum in case the
+                // server understates the length, and still read all the way to EOF.
+                val capacity = if (size < 0) BUFFER else size.coerceIn(MIN_BUFFER.toLong(), BUFFER.toLong()).toInt()
+                var current = ByteArray(capacity)
                 var received = 0L
                 while (receiver != null) {
+                    val buffer = current
                     val length = input.read(buffer)
                     // Disconnecting can look just like the end of the file, even halfway through it.
                     if (receiver == null) break
@@ -165,6 +169,7 @@ class Downloads(
                     received += length
                     keep { draft?.write(buffer, length) }
                     if (receiver?.onData(request.id, buffer, length) != true) break
+                    if (buffer.size < BUFFER && received > size && received >= capacity) current = ByteArray(BUFFER)
                 }
             } finally {
                 draft?.close()
@@ -237,6 +242,7 @@ class Downloads(
         private const val TIMEOUT = 30_000
         private const val MAX_REDIRECTS = 5
         private const val MAX_ATTEMPTS = 3
+        private const val MIN_BUFFER = 8 * 1024
         private const val BUFFER = 64 * 1024
     }
 }

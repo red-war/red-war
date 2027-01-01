@@ -55,11 +55,11 @@ class GameFiles(
             output.write(header())
         }
 
-        /** Always takes the same room, whatever the length is. */
+        /** The length is filled in by [finish]. */
         private fun header(): ByteArray {
             val fields = ByteArrayOutputStream()
             DataOutputStream(fields).run {
-                writeLong(length)
+                writeLong(0)
                 description.run { listOf(url, type, tag, modified) }.forEach { writeUTF(it.orEmpty()) }
             }
             val header = ByteArrayOutputStream()
@@ -77,8 +77,8 @@ class GameFiles(
         }
 
         fun finish(time: Long) {
-            output.channel.position(0)
-            output.write(header())
+            output.channel.position(LENGTH_OFFSET)
+            DataOutputStream(output).writeLong(length)
             output.close()
             file.setLastModified(time)
             Files.move(file.toPath(), place(description.url).toPath(), StandardCopyOption.REPLACE_EXISTING)
@@ -144,7 +144,7 @@ class GameFiles(
                 val length = input.readLong()
                 val (address, type, tag, modified) = List(4) { input.readUTF().ifEmpty { null } }
                 // They can be shorter than they were after the phone has lost its power
-                val isWhole = length >= 0 && size == 2L * Int.SIZE_BYTES + fields + length
+                val isWhole = length >= 0 && size == LENGTH_OFFSET + fields + length
                 if (isWhole && address == url) return Stored(file, Description(url, type, tag, modified), length, content)
             }
         } catch (_: IOException) {
@@ -214,6 +214,8 @@ class GameFiles(
 
         /** With another number, everything would be downloaded again. */
         private const val FORMAT = 0x47460001
+        /** The file starts with two integers: [FORMAT] and the size of the fields. */
+        private const val LENGTH_OFFSET = 2L * Int.SIZE_BYTES
         private const val NEW = "new"
         private const val OLD = "old"
         private const val BUFFER = 64 * 1024

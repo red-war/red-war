@@ -34,7 +34,7 @@ class DownloadsTest {
     private val content = ByteArray(100_000) { it.toByte() }
     private fun request(id: Long, address: String = url) = Downloads.Request(id, address, "GET", emptyList(), null, null)
 
-    private open class Connection(private val content: InputStream) : HttpURLConnection(URL("https://files.invalid/image.png")) {
+    private open class Connection(private val content: InputStream, address: String = "https://files.invalid/image.png") : HttpURLConnection(URL(address)) {
         val disconnected = CountDownLatch(1)
         override fun connect() {}
         override fun usingProxy() = false
@@ -163,6 +163,40 @@ class DownloadsTest {
             assertEquals(content.size.toLong(), files.find(address)?.use { it.length })
         } finally {
             downloads.close()
+        }
+    }
+
+    @Test fun lengthOnlySizesTheBufferAndDecidesWhetherToKeepTheFile() {
+        val picture = content.copyOf(12_345)
+        for (reported in listOf(-1L, 0L, 1L, picture.size.toLong(), Long.MAX_VALUE)) {
+            val address = "https://files.invalid/$reported.png"
+            val connection = object : Connection(picture.inputStream(), address) {
+                override fun getContentLengthLong() = reported
+            }
+            val receiver = object : Receiver() {
+                val capacities = mutableSetOf<Int>()
+                override fun onData(id: Long, data: ByteArray, length: Int): Boolean {
+                    capacities += data.size
+                    return super.onData(id, data, length)
+                }
+            }
+            val downloads = Downloads(files, "", "", receiver) { connection }
+            try {
+                downloads.start(request(1, address))
+                assertTrue(receiver.done.await(5, TimeUnit.SECONDS))
+                assertArrayEquals(picture, receiver.data.toByteArray())
+                assertEquals(listOf(1L to null), receiver.ends.toList())
+                val expected = when (reported) {
+                    0L, 1L -> setOf(8192, 65_536)
+                    picture.size.toLong() -> setOf(picture.size)
+                    else -> setOf(65_536)
+                }
+                assertEquals(expected, receiver.capacities)
+                val saved = files.find(address)?.use { it.length }
+                assertEquals(if (reported < 0 || reported == picture.size.toLong()) picture.size.toLong() else null, saved)
+            } finally {
+                downloads.close()
+            }
         }
     }
 
